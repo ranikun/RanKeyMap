@@ -1,0 +1,200 @@
+<Window x:Class="KeyMapADB.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:views="clr-namespace:KeyMapADB.Views"
+        mc:Ignorable="d"
+        Title="ADB KeyMap · 键触映射" Width="1360" Height="880" MinWidth="1080" MinHeight="720"
+        WindowStyle="None" ResizeMode="CanResize" Background="{StaticResource BackgroundBrush}"
+        FontFamily="{StaticResource AppFont}" TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" Icon="Assets/app.ico">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="48" ResizeBorderThickness="6" GlassFrameThickness="0"
+                            CornerRadius="0" UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Custom title bar -->
+        <Border x:Name="TitleBar" Grid.Row="0" Background="#0B1017" BorderBrush="{StaticResource BorderSoftBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid Margin="16,0,10,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Border Width="28" Height="28" CornerRadius="8" Background="{StaticResource LogoGradientBrush}"
+                        BorderBrush="#2B4D6B" BorderThickness="1" VerticalAlignment="Center">
+                    <Image Source="Assets/app.png" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality" />
+                </Border>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                    <TextBlock Text="ADB KeyMap" FontFamily="{StaticResource DisplayFont}" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock Text="键触映射" Foreground="{StaticResource TextMutedBrush}" FontSize="12" Margin="9,1,0,0"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="28,0,0,0"
+                            VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Border Style="{StaticResource Chip}" Padding="9,4">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="6" Height="6" Fill="{Binding RunStateBrush}" VerticalAlignment="Center"
+                                     Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding RunStateTitle}" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Chip}" Padding="9,4" Margin="8,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE772;" FontFamily="{StaticResource IconFont}" FontSize="10"
+                                       Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Devices.Count, StringFormat={}{0} 台设备}" FontSize="10.5"
+                                       Foreground="{StaticResource TextMutedBrush}" Margin="5,0,0,0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <TextBlock Text="{Binding SelectedProfile.Name, StringFormat=方案：{0}}" Style="{StaticResource Caption}"
+                               FontSize="10.5" VerticalAlignment="Center" MaxWidth="180" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="4" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button x:Name="MinimizeButton" Style="{StaticResource WindowButton}" Content="—"
+                            FontFamily="{StaticResource AppFont}" FontSize="15"
+                            ToolTip="最小化" Click="OnMinimizeClick" />
+                    <Button x:Name="MaximizeButton" Style="{StaticResource WindowButton}" Content="□"
+                            FontFamily="{StaticResource AppFont}" FontSize="13"
+                            ToolTip="最大化" Click="OnMaximizeClick" />
+                    <Button Style="{StaticResource CloseWindowButton}" Content="✕" FontFamily="{StaticResource AppFont}"
+                            FontSize="12" ToolTip="关闭" Click="OnCloseClick" Margin="2,0,0,0" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="224" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Sidebar -->
+            <Border Background="#0C1118" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="0,0,1,0">
+                <Grid Margin="14,18,14,16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Text="工作区" Style="{StaticResource Caption}" FontSize="10" Margin="12,0,0,8"
+                               Foreground="{StaticResource TextMutedBrush}" />
+                    <StackPanel Grid.Row="1">
+                        <RadioButton x:Name="NavDevice" Style="{StaticResource NavButton}" Tag="&#xE772;" Uid="device" GroupName="Nav"
+                                     Content="设备管理" IsChecked="True" Click="OnNavClick" />
+                        <RadioButton x:Name="NavMappings" Style="{StaticResource NavButton}" Tag="&#xE8FD;" Uid="mappings" GroupName="Nav"
+                                     Content="映射管理" Click="OnNavClick" />
+                        <RadioButton x:Name="NavEditor" Style="{StaticResource NavButton}" Tag="&#xE70F;" Uid="editor" GroupName="Nav"
+                                     Content="坐标编辑" Click="OnNavClick" />
+                        <RadioButton x:Name="NavRun" Style="{StaticResource NavButton}" Tag="&#xE768;" Uid="run" GroupName="Nav"
+                                     Content="运行与日志" Click="OnNavClick" />
+                        <RadioButton x:Name="NavSettings" Style="{StaticResource NavButton}" Tag="&#xE713;" Uid="settings" GroupName="Nav"
+                                     Content="设置" Click="OnNavClick" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="3">
+                        <Border Background="{StaticResource SurfaceAltBrush}" CornerRadius="11" Padding="12" Margin="0,0,0,12">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="7" Height="7" Fill="{Binding RunStateBrush}" VerticalAlignment="Center"
+                                             Margin="0,0,7,0" />
+                                    <TextBlock Text="{Binding RunStateTitle}" FontSize="12" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <TextBlock Text="全局键盘监听按需启用；关闭窗口可隐藏到托盘继续运行。"
+                                           Style="{StaticResource Caption}" TextWrapping="Wrap" LineHeight="16" Margin="0,6,0,0" />
+                                <Button Content="开始 / 暂停监听" Style="{StaticResource GhostButton}" HorizontalAlignment="Left"
+                                        Margin="-10,7,0,0" Command="{Binding Commands.ToggleListening}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="v1.0.0" Style="{StaticResource Caption}" FontSize="10" />
+                        <TextBlock Text=".NET 8 · ADB · 无投屏" Style="{StaticResource Caption}" FontSize="10" Margin="0,2,0,0"
+                                   Foreground="{StaticResource TextMutedBrush}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Content -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="30" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" ClipToBounds="True">
+                    <Grid.Background>
+                        <RadialGradientBrush Center="0.12,0" GradientOrigin="0.12,0" RadiusX="0.9" RadiusY="0.65">
+                            <GradientStop Color="#10202D" Offset="0" />
+                            <GradientStop Color="#090C11" Offset="0.62" />
+                        </RadialGradientBrush>
+                    </Grid.Background>
+                    <views:DevicePage x:Name="DevicePageView" />
+                    <views:MappingsPage x:Name="MappingsPageView" Visibility="Collapsed" />
+                    <views:EditorPage x:Name="EditorPageView" Visibility="Collapsed" />
+                    <views:RunPage x:Name="RunPageView" Visibility="Collapsed" />
+                    <views:SettingsPage x:Name="SettingsPageView" Visibility="Collapsed" />
+
+                    <Border x:Name="BusyBadge" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0"
+                            Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="9" Padding="14,8"
+                            Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE895;" FontFamily="{StaticResource IconFont}" FontSize="12"
+                                       Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding BusyText}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="Toast" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,26,22"
+                            Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="11" Padding="0" MaxWidth="460"
+                            Visibility="{Binding ToastVisible, Converter={StaticResource BoolToVisibility}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="4" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{Binding ToastBrush}" CornerRadius="11,0,0,11" />
+                            <TextBlock Grid.Column="1" Text="{Binding ToastMessage}" FontSize="12" TextWrapping="Wrap"
+                                       Margin="14,12" LineHeight="18" />
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <Border Grid.Row="1" Background="#0B1017" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="0,1,0,0"
+                        Padding="18,0">
+                    <Grid>
+                        <TextBlock Text="{Binding StatusText}" Style="{StaticResource Caption}" FontSize="10.5"
+                                   VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock Text="无投屏依赖" Style="{StaticResource Caption}" FontSize="10" />
+                            <TextBlock Text="·" Style="{StaticResource Caption}" FontSize="10" Margin="7,0" />
+                            <TextBlock Text="无需 Root" Style="{StaticResource Caption}" FontSize="10" />
+                            <TextBlock Text="·" Style="{StaticResource Caption}" FontSize="10" Margin="7,0" />
+                            <TextBlock Text="后台监听" Style="{StaticResource Caption}" FontSize="10" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
+

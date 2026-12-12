@@ -1,0 +1,230 @@
+# ADB KeyMap（键触映射）
+
+一个 Windows 10/11 桌面程序：把电脑键盘上的按键映射为 Android 设备屏幕上的坐标点击，通过 ADB 注入触摸事件。
+
+> GitHub：<https://github.com/ranikun/RanKeyMap>  
+> 发布包：在仓库的 Releases 页面下载 `ADBKeyMap-win-x64.zip`。
+
+**它不是投屏、远程桌面或屏幕镜像工具。** 屏幕截图只在编辑坐标时抓取一次，运行期间不传输画面；也不需要 Root、不需要在手机上安装 APK、不依赖 scrcpy。
+
+![设备管理](docs/images/app-device.png)
+
+## 界面预览
+
+| 映射管理 | 坐标编辑 |
+|---|---|
+| ![映射管理](docs/images/app-mappings.png) | ![坐标编辑](docs/images/app-editor.png) |
+
+| 运行与日志 | 设置 |
+|---|---|
+| ![运行与日志](docs/images/app-run.png) | ![设置](docs/images/app-settings.png) |
+
+![局域网发现](docs/images/app-discovery.png)
+
+## 功能状态
+
+| 需求 | 状态 | 说明 |
+|---|---|---|
+| USB ADB 连接 | ✅ 已实现并验证 | 自动发现、授权状态、型号/Android/分辨率 |
+| 局域网 ADB | 🟡 已实现，配对/连接未在实体机完成 | `adb pair` + `adb connect`；USB 下 `adb tcpip` |
+| 局域网 mDNS 发现 | ✅ 已实现 | “扫描局域网”按钮；`adb mdns services` + mDNS TXT/SRV，可显示 V2408A、序列号、API；不自动配对 |
+| 多设备选择 | ✅ 已实现 | 设备列表 + 选中设备；真实环境只验证了 1 台模拟器 |
+| 全局键盘监听 | ✅ 已实现并验证 | Win32 `WH_KEYBOARD_LL` + Raw Input 双后端，窗口最小化/隐藏仍工作 |
+| 游戏内按键捕获 | ✅ 已实现，待腾讯游戏实测 | 低层钩子被屏蔽时自动用 Raw Input；可手动“仅 Raw Input”；提供管理员重启 |
+| 长按不连发 | ✅ 已实现并验证 | 首次按下触发；按住产生的重复 keydown 被忽略，必须松开再按 |
+| 坐标截图取点 | ✅ 已实现并验证 | 截图、缩放、点击取 X/Y、标记显示 |
+| 横竖屏切换 | ✅ 已实现并验证 | 使用当前 `mCurrentDisplayRect` 尺寸；截图与当前方向不一致时拒绝启动；运行中旋转自动暂停 |
+| 单次点击 | ✅ 已实现并验证 | F2 ×1 → 模拟器拨号键盘输入 `2` |
+| 多次点击/间隔 | ✅ 已实现并验证 | F1 ×3 @150ms → 输入 `111`，总耗时 548ms |
+| 多套方案 | ✅ 已实现 | 新建、重命名、复制、删除、切换 |
+| 配置导入/导出 | ✅ 已实现 | JSON 方案合并导入（保留本机设置）与全量导出；核心逻辑有单元测试 |
+| 后台运行/托盘 | ✅ 已实现并验证 | 关闭窗口隐藏到托盘；隐藏状态下按键仍触发 |
+| 操作日志 | ✅ 已实现 | 界面日志 + 按天文件日志，含 ADB 命令与耗时 |
+| 无需投屏 | ✅ | 仅 `screencap` 单次截图与 `input tap` |
+| 更高效注入（P2） | ⏳ 未实现 | 目前使用系统自带 `input tap`，见“已知限制” |
+
+## 快速开始
+
+### 直接运行已构建版本
+
+1. 运行 `dist\ADBKeyMap\ADBKeyMap.exe`。这是自包含 .NET 8 程序，目标机器无需安装 .NET。
+2. 手机上开启“开发者选项 → USB 调试”，用数据线连接电脑，在手机弹窗中允许本机调试。
+3. 程序自动检测 ADB 与设备；在“设备管理”中选择设备，点击“刷新设备”。
+4. 进入“映射管理 → 新建映射”。
+5. 点击“截取当前设备屏幕”，在截图上点击目标位置，点击“捕获按键”后按下键盘按键。
+6. 设置触发次数和间隔，点击“添加映射”。
+7. 回到“运行与日志”点击“开始监听”（或侧栏“开始 / 暂停监听”）。
+8. 最小化或关闭到托盘后仍会触发。需要退出时使用托盘菜单的“退出”。
+
+> 首次使用如果 `dist` 中缺少 `platform-tools`，运行 `scripts\setup-adb.ps1`，或在“设置”中指定已有的 `adb.exe`。
+
+### 无线连接
+
+**Android 11+ 无线调试（推荐）**
+
+1. 手机与电脑连接同一局域网。
+2. 手机开启“无线调试 → 使用配对码配对设备”，记下配对地址、配对端口和 6 位配对码。
+3. 程序“设备管理 → 扫描局域网”，会列出 mDNS 广播的设备（例如 `V2408A / 192.168.1.23:45671`）。
+4. 若显示“连接”可直接连接；若需要配对，点击“配对…”并输入手机上的配对码。
+5. 也可以点击“连接无线设备”手动填写 IP、端口和配对码。
+
+> 扫描基于 `adb mdns services` 与 mDNS TXT/SRV。设备屏幕/无线调试页面关闭后，mDNS 可能暂时不再响应，但 adb 缓存仍可能显示端点；此时重新打开无线调试页面再扫描即可。
+
+**旧设备 / USB 先切 TCP/IP**
+
+1. USB 连接并授权，选中设备。
+2. “启用无线 ADB”，确认手机 IP 和端口（默认 5555）。
+3. 程序执行 `adb tcpip 5555`，等待后 `adb connect ip:5555`。
+4. 之后可以拔掉 USB（部分机型执行 tcpip 时会短暂断开，属正常）。
+
+## 从源码构建
+
+要求：Windows 10/11 x64、.NET 8 SDK、PowerShell 7（或 Windows PowerShell 5.1）。
+
+```powershell
+# 1. 下载 ADB（如果 tools\platform-tools 不存在）
+.\scripts\setup-adb.ps1
+
+# 2. 构建、运行测试、发布自包含版本，并打包
+.\scripts\build.ps1
+```
+
+构建产物：
+
+- `dist\ADBKeyMap\ADBKeyMap.exe`（自包含，含 `platform-tools`）
+- `dist\ADBKeyMap-win-x64.zip`
+
+开发构建：
+
+```powershell
+dotnet build .\KeyMapADB.sln
+dotnet test .\tests\KeyMapADB.Core.Tests\KeyMapADB.Core.Tests.csproj
+dotnet run --project .\src\KeyMapADB\KeyMapADB.csproj
+```
+
+> 开发机没有全局 `dotnet` 时，可使用仓库内的 `tools\dotnet\dotnet.exe`；构建脚本会自动优先使用它。
+
+## 配置
+
+默认位置：
+
+```text
+%APPDATA%\ADBKeyMap\config.json
+%APPDATA%\ADBKeyMap\config.backup.json
+%APPDATA%\ADBKeyMap\logs\app-yyyyMMdd.log
+```
+
+JSON 结构（节选）：
+
+```json
+{
+  "schemaVersion": 1,
+  "activeProfileId": "c8fd...",
+  "profiles": [
+    {
+      "id": "c8fd...",
+      "name": "默认方案",
+      "referenceWidth": 1080,
+      "referenceHeight": 2400,
+      "lastDeviceSerial": "emulator-5554",
+      "mappings": [
+        {
+          "id": "0a05...",
+          "name": "拨号 1",
+          "virtualKey": 112,
+          "x": 194,
+          "y": 1442,
+          "count": 3,
+          "intervalMs": 150,
+          "enabled": true
+        }
+      ]
+    }
+  ],
+  "settings": {
+    "adbPath": "",
+    "suppressMappedKeys": true,
+    "ignoreInjectedKeys": false,
+    "minimizeToTray": true,
+    "startMinimized": false,
+    "verboseLogging": false,
+    "minTriggerIntervalMs": 80
+  }
+}
+```
+
+- `virtualKey` 是 Windows 虚拟键码（F1=112，F2=113，Space=32，A=65）。
+- `x/y` 是 Android 截图像素坐标，左上角为原点。
+- `count` 为 1–100，`intervalMs` 为 0–60000。
+- 同一方案内启用映射的按键不能重复；重复时新映射会被校验拦截，导入时重复项会被禁用。
+- 更换设备/分辨率后建议重新截图取点；也可用“按比例换算”把旧坐标缩放到新分辨率。
+
+## 架构
+
+```text
+WPF UI (MainWindow + Pages)
+        │
+        ├── MainViewModel / AppCommands
+        │      ├── KeyboardHookService (WH_KEYBOARD_LL)
+        │      ├── MappingRunner (Channel + 单工作线程)
+        │      ├── AdbService (Process → adb.exe)
+        │      ├── ConfigService (JSON + 原子写入)
+        │      └── LogService (UI + 文件)
+        └── Core library (models, parsers, runner, hook)
+```
+
+关键点：
+
+- 全局钩子安装在专用 STA 线程；回调只做事件分类并入队，不阻塞输入线程。
+- 同时注册 Raw Input 后台监听作为兜底；部分腾讯游戏屏蔽 `WH_KEYBOARD_LL` 时仍能捕获按键。两路事件按 120ms 去重，不会重复点击。
+- 一次按键对应的多次点击被合并为**一条** `adb shell` 脚本，在设备端用 `sleep` 控制间隔，减少 USB/ADB 往返。
+- 同一映射执行期间的新触发会被忽略；长按产生的重复 keydown 也会被忽略。
+- ADB 调用全部异步、可取消，停止监听会终止当前 adb 进程。
+- 截图只用于编辑；切换设备会清除旧截图，避免把旧设备坐标误用到新设备。
+
+详细设计见 [docs/DESIGN.md](docs/DESIGN.md)，技术调研见 [docs/RESEARCH.md](docs/RESEARCH.md)，真实测试记录见 [docs/TESTING.md](docs/TESTING.md)。
+
+## 测试
+
+已完成的真实 ADB 验证（不是 mock）：
+
+- Android 14 模拟器，1080×2400，ADB 37.0.3
+- 截图 1080×2400
+- F1 ×3 @150ms → 拨号界面输入 `111`
+- F2 ×1 → 输入 `2`
+- 连续 6 次 keydown + 1 次 keyup → 仅触发一次
+- 窗口最小化、关闭到托盘后按键仍然触发
+- 18 个核心单元测试全部通过
+
+完整命令、日志与截图见 [docs/TESTING.md](docs/TESTING.md)。
+
+## 项目结构
+
+```text
+src/KeyMapADB/             WPF 桌面程序
+src/KeyMapADB.Core/        与 UI 无关的核心逻辑
+tests/KeyMapADB.Core.Tests 单元测试
+tools/KeyMapADB.Verify     命令行 ADB 截图/点击验证器
+scripts/                   构建、下载 ADB、验证脚本
+docs/                      调研、设计、测试、需求追踪
+dist/                      发布产物（构建后生成）
+```
+
+## 已知限制（明确不虚报）
+
+1. **游戏兼容性取决于反作弊策略**：程序已提供 Raw Input 兜底和管理员重启；若游戏以管理员运行，标准权限下的低层钩子会被 Windows 拦截，必须使用管理员模式。部分反作弊可能同时屏蔽 Raw Input，此时仍无法保证捕获。
+2. **Raw Input 兼容模式不能拦截原键**：开启“仅用 Raw Input”后按键会继续传给游戏；只有低层钩子生效时才能拦截已映射按键。
+3. **无线 ADB 未在实体手机上完成配对/连接验证**：已通过 `adb mdns services` + mDNS 找到设备端点并读取 TXT（V2408A / 序列号 / API 37.0），但 `adb connect` 因未配对返回失败；配对码需由你在手机无线调试页面查看并输入程序。
+4. **触摸注入使用系统 `input tap`**：兼容性最好、无需 Root，但每次 `input` 进程启动有约 100ms 开销；高频率/低延迟场景不如 scrcpy server 或 minitouch。这是 P2 优化项。
+5. **不支持多点触控、滑动、长按手势、组合键**：当前是固定坐标点击工具。
+6. **不做实时画面传输**：截图仅用于取点；旋转屏幕或改分辨率后需要重新截图校准。
+7. **需要一个持续运行的桌面进程**：关闭到托盘后仍运行；完全退出后监听停止。未实现 Windows 服务。
+8. **无实体多设备验证**：多设备列表/选择逻辑已实现，但测试环境只有一台模拟器。
+9. **横屏/分辨率变化需要重新截图**：程序会使用当前方向尺寸检查越界，并在运行中检测到旋转时自动暂停，不会自动旋转旧坐标。
+
+## 许可证
+
+本项目代码使用 MIT License。发布包中的 Android Platform-Tools 来自 Google，遵循其自带 `NOTICE.txt` 与 Android SDK 许可；详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+本项目仅用于你拥有或获授权调试的设备。请遵守目标设备、应用与所在地区的法律法规。
+

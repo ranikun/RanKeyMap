@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "activeProfileId": "c8fd5b7642cc4e05b4a2f5ce5fc22d0a",
+  "profiles": [
+    {
+      "id": "c8fd5b7642cc4e05b4a2f5ce5fc22d0a",
+      "name": "默认方案",
+      "referenceWidth": 1080,
+      "referenceHeight": 2400,
+      "lastDeviceSerial": "emulator-5554",
+      "mappings": [
+        {
+          "id": "0a050dff3be84808aac902c335252144",
+          "name": "拨号 1",
+          "virtualKey": 112,
+          "x": 194,
+          "y": 1442,
+          "count": 3,
+          "intervalMs": 150,
+          "enabled": true
+        },
+        {
+          "id": "567f46ea1f8742e8b2af78f17cd944bb",
+          "name": "拨号 2",
+          "virtualKey": 113,
+          "x": 545,
+          "y": 1442,
+          "count": 1,
+          "intervalMs": 0,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "59f41dd2239e48c583b9e2fad3390f88",
+      "name": "游戏方案",
+      "referenceWidth": null,
+      "referenceHeight": null,
+      "lastDeviceSerial": "emulator-5554",
+      "mappings": []
+    }
+  ],
+  "settings": {
+    "adbPath": "",
+    "suppressMappedKeys": true,
+    "ignoreInjectedKeys": false,
+    "minimizeToTray": true,
+    "startMinimized": false,
+    "verboseLogging": false,
+    "minTriggerIntervalMs": 80,
+    "lastDeviceSerial": "emulator-5554"
+  }
+}

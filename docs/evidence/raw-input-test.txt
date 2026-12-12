@@ -1,0 +1,18 @@
+# Raw Input probe
+Raw Input 监听中（8 秒）…
+RAW DOWN vk=114 name=F3 scan=0 repeat=False
+RAW UP   vk=114 name=F3
+
+# Raw-only app mode: mapping End -> 1 tap
+[信息] 已启用 Raw Input 兼容模式，低层键盘钩子不参与触发。
+[警告] Raw Input 兼容模式：按键可以触发映射，但不会从游戏中拦截原键。
+[信息] 触发 技能1（End）→ (559, 429) ×1
+[成功] 技能1 完成，用时 137 ms。
+
+# Raw-only key capture
+[信息] 等待按键输入…（Esc 取消，钩子：关，Raw Input：开）
+[成功] 已捕获按键：F4
+
+# Normal dual-backend mode: one trigger (deduplicated)
+[信息] 触发 技能1（End）→ (559, 429) ×1
+[成功] 技能1 完成，用时 101 ms。

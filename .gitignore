@@ -1,0 +1,17 @@
+bin/
+obj/
+.vs/
+dist/
+artifacts/
+tools/dotnet/
+tools/android-sdk/
+tools/platform-tools/
+tools/dl/
+*.user
+*.suo
+TestResults/
+
+tools/mdns-probe/node_modules/
+
+tools/platform-tools.zip
+
