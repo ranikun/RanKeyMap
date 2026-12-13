@@ -68,9 +68,8 @@ function formatHotkey(event: KeyboardEvent<HTMLInputElement>): string | null {
   if (event.ctrlKey) modifiers.push('Ctrl');
   if (event.altKey) modifiers.push('Alt');
   if (event.shiftKey) modifiers.push('Shift');
-  if (event.metaKey) modifiers.push('Win');
 
-  return modifiers.length > 0 ? [...modifiers, key].join('+') : null;
+  return [...modifiers, key].join('+');
 }
 
 function HotkeyRecorder({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -93,9 +92,14 @@ function HotkeyRecorder({ value, onChange }: { value: string; onChange: (value: 
       return;
     }
 
+    if (event.metaKey) {
+      setError('快捷键不能包含 Win 键');
+      return;
+    }
+
     const formatted = formatHotkey(event);
     if (!formatted) {
-      setError('请至少按一个修饰键（Ctrl / Alt / Shift / Win）');
+      setError('不支持此按键');
       return;
     }
 
@@ -335,7 +339,7 @@ export default function SettingsPage({ state, themeMode, systemTheme, setThemeMo
               <div className="form-row-copy">
                 <div className="form-row-title">开始 / 暂停监听</div>
                 <div className="form-row-desc">
-                  点击输入框后按下组合键；至少包含 Ctrl / Alt / Shift / Win 中的一个，修饰键顺序不影响识别。
+                  点击输入框后按下单键或组合键；支持 Ctrl / Alt / Shift 组合，不支持 Win 键，修饰键顺序不影响识别。
                 </div>
               </div>
               <HotkeyRecorder
@@ -354,7 +358,7 @@ export default function SettingsPage({ state, themeMode, systemTheme, setThemeMo
               />
             </div>
             <div className="form-hint">
-              组合键由修饰键 + 一个主键组成，例如 Ctrl+Alt+P；系统或其他程序占用的快捷键会注册失败并提示。
+              支持单键（如 F8）或 Ctrl/Alt/Shift + 主键；Win 键及包含 Win 的组合不可用。系统或其他程序占用的快捷键会注册失败并提示。
             </div>
           </section>
 

@@ -133,7 +133,7 @@ WPF 主动推送完整状态快照：
 - 截图文件写入 `%APPDATA%\ADBKeyMap\shots\screenshot-{version}-{ticks}.png`，通过 WebView2 虚拟站点 `https://shot.local/...` 加载，避免把大图放进每条状态消息。
 - 每次启动清理旧截图文件；每次成功截图使用唯一文件名并强制写入，避免跨重启复用旧图或 WebView2 缓存。
 - 退出应用时停止 runner；设置页“退出时结束 ADB 服务”开启时执行 `adb kill-server`，关闭时保留 adb server；窗口关闭与托盘退出一致。
-- 全局快捷键由 Win32 `RegisterHotKey` 注册，设置页录制修饰键+主键；修饰键顺序无关，支持窗口隐藏时触发。
+- 全局快捷键由 Win32 `RegisterHotKey` 注册，设置页录制单键或 Ctrl/Alt/Shift + 主键；修饰键顺序无关，支持窗口隐藏时触发，不支持 Win。
 - React 只做显示缩放：点击位置按 `clientX / imgRect.width * naturalWidth` 换算，结果与 WPF 版本一致。
 - 显示用 `max-width/max-height` 自适应，不修改图片像素。
 - 横竖屏：启动监听仍由 .NET `mCurrentDisplayRect` 检查；截图与当前方向不一致时 .NET 拒绝启动，React 显示警告。

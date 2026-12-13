@@ -16,7 +16,6 @@ public sealed class GlobalHotkeyService : IDisposable
     private const uint ModAlt = 0x0001;
     private const uint ModControl = 0x0002;
     private const uint ModShift = 0x0004;
-    private const uint ModWin = 0x0008;
     private const uint ModNoRepeat = 0x4000;
 
     private readonly HwndSource _source;
@@ -139,8 +138,8 @@ public sealed class GlobalHotkeyService : IDisposable
                 case "win":
                 case "windows":
                 case "meta":
-                    modifiers |= ModWin;
-                    break;
+                    error = "快捷键不能包含 Win 键。";
+                    return false;
                 default:
                     if (keyToken is not null)
                     {
@@ -156,12 +155,6 @@ public sealed class GlobalHotkeyService : IDisposable
         if (string.IsNullOrWhiteSpace(keyToken))
         {
             error = "缺少主按键。";
-            return false;
-        }
-
-        if (modifiers == 0)
-        {
-            error = "请至少使用 Ctrl / Alt / Shift / Win 中的一个修饰键。";
             return false;
         }
 
