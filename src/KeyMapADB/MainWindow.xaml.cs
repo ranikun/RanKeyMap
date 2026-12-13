@@ -187,6 +187,14 @@ public partial class MainWindow : Window
             _hotkeys = new GlobalHotkeyService(
                 () => Dispatcher.BeginInvoke(new Action(() => _ = RunHotkeyToggleAsync())),
                 () => Dispatcher.BeginInvoke(new Action(() => _ = RunHotkeyStopAsync())));
+            ViewModel.SetHotkeyHandler(_hotkeys.HandleKey);
+            ViewModel.KeyboardHookStateChanged += active =>
+            {
+                if (active)
+                {
+                    _hotkeys?.ReinstallOwnHook();
+                }
+            };
             ApplyHotkeys();
         }
         catch (Exception ex)
@@ -371,6 +379,7 @@ public partial class MainWindow : Window
         _exiting = true;
         _trayMenu?.Close();
         _trayMenu = null;
+        ViewModel.SetHotkeyHandler(null);
         _hotkeys?.Dispose();
         _hotkeys = null;
         _bridge?.Dispose();

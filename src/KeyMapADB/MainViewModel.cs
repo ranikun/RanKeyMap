@@ -140,6 +140,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     public event EventHandler<string>? NavigationRequested;
 
+    /// <summary>True when the mapping keyboard hook is available to forward hotkeys.</summary>
+    public event Action<bool>? KeyboardHookStateChanged;
+
     public string CurrentPage { get; private set; } = "device";
 
     public bool IsBusy
@@ -378,6 +381,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         CurrentPage = page;
         OnPropertyChanged(nameof(CurrentPage));
         NavigationRequested?.Invoke(this, page);
+    }
+
+    public void SetHotkeyHandler(Func<int, bool, bool>? handler)
+    {
+        _hook.HotkeyHandler = handler;
     }
 
     public void ShowToast(string message, ToastKind kind = ToastKind.Info)
@@ -1413,6 +1421,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 _log.Log(LogLevel.Info, "Raw Input 不可用，仅使用低层键盘钩子。");
             }
 
+            KeyboardHookStateChanged?.Invoke(_hook.IsRunning);
+
             UpdateSuppressKeys();
             _log.Log(LogLevel.Success,
                 $"开始监听：{SelectedDevice.DisplayName} / {SelectedProfile.Name} / {SelectedProfile.EnabledCount} 条映射。");
@@ -1441,6 +1451,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         await _runner.StopAsync();
         _hook.Stop();
         _rawKeyboard.Stop();
+        KeyboardHookStateChanged?.Invoke(false);
         UpdateSuppressKeys();
         ShowToast("监听已停止。", ToastKind.Info);
     }

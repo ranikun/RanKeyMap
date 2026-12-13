@@ -52,6 +52,14 @@ public sealed class KeyboardHookService : IDisposable
     /// <summary>Return true to swallow the key. Called synchronously on the hook thread.</summary>
     public Func<int, bool, bool>? ShouldSuppress { get; set; }
 
+    /// <summary>
+    /// Optional hotkey matcher. When listening, this hook is newer than the
+    /// standalone hotkey hook, so it forwards keys here and swallows matches
+    /// before they reach the foreground app or the mapping pipeline.
+    /// Arguments: virtual key, is key down; return true to swallow.
+    /// </summary>
+    public Func<int, bool, bool>? HotkeyHandler { get; set; }
+
     public event EventHandler<GlobalKeyEventArgs>? KeyDown;
     public event EventHandler<GlobalKeyEventArgs>? KeyUp;
 
@@ -252,7 +260,7 @@ public sealed class KeyboardHookService : IDisposable
             var isUp = message is WM_KEYUP or WM_SYSKEYUP;
             if (!isDown && !isUp)
             {
-                return CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
+                return CallNextHookEx(instance._hook, nCode, wParam, lParam);
             }
 
             var vk = unchecked((int)data.vkCode);
@@ -271,12 +279,17 @@ public sealed class KeyboardHookService : IDisposable
                     return new IntPtr(1);
                 }
 
+                if (instance.HotkeyHandler?.Invoke(vk, true) == true)
+                {
+                    return new IntPtr(1);
+                }
+
                 // Auto-repeat never triggers a second action; the key must be released first.
                 if (repeat)
                 {
                     return instance.ShouldSuppress?.Invoke(vk, injected) == true
                         ? new IntPtr(1)
-                        : CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
+                        : CallNextHookEx(instance._hook, nCode, wParam, lParam);
                 }
 
                 var suppress = instance.ShouldSuppress?.Invoke(vk, injected) == true;
@@ -293,13 +306,15 @@ public sealed class KeyboardHookService : IDisposable
                     }
                 });
 
-                return suppress ? new IntPtr(1) : CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
+                return suppress ? new IntPtr(1) : CallNextHookEx(instance._hook, nCode, wParam, lParam);
             }
 
             lock (instance._stateLock)
             {
                 instance._keysDown.Remove(vk);
             }
+
+            instance.HotkeyHandler?.Invoke(vk, false);
 
             var upArgs = new GlobalKeyEventArgs(vk, data.scanCode, injected, false);
             ThreadPool.QueueUserWorkItem(_ =>
@@ -319,7 +334,7 @@ public sealed class KeyboardHookService : IDisposable
             // A low-level hook must always return promptly; fall through to the next hook.
         }
 
-        return CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
+        return CallNextHookEx(instance._hook, nCode, wParam, lParam);
     }
 
     /// <summary>Returns true when the key was consumed by key-capture mode.</summary>
@@ -450,3 +465,4 @@ public sealed class KeyboardHookService : IDisposable
     [DllImport("kernel32.dll")]
     private static extern uint GetCurrentThreadId();
 }
+
