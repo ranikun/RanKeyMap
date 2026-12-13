@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import {
   Alert,
   Button,
@@ -28,6 +28,109 @@ interface Props {
   themeMode: 'system' | 'dark' | 'light';
   systemTheme: 'dark' | 'light';
   setThemeMode: (mode: 'system' | 'dark' | 'light') => void;
+}
+
+const keyNames: Record<string, string> = {
+  Space: 'Space',
+  Enter: 'Enter',
+  Escape: 'Esc',
+  Tab: 'Tab',
+  Backspace: 'Backspace',
+  Delete: 'Delete',
+  Insert: 'Insert',
+  Home: 'Home',
+  End: 'End',
+  PageUp: 'PageUp',
+  PageDown: 'PageDown',
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right'
+};
+
+function formatHotkey(event: KeyboardEvent<HTMLInputElement>): string | null {
+  const code = event.code;
+  let key: string | null = null;
+
+  if (/^Key[A-Z]$/.test(code)) {
+    key = code.slice(3);
+  } else if (/^Digit[0-9]$/.test(code)) {
+    key = code.slice(5);
+  } else if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) {
+    key = code;
+  } else if (keyNames[code]) {
+    key = keyNames[code];
+  }
+
+  if (!key) return null;
+
+  const modifiers: string[] = [];
+  if (event.ctrlKey) modifiers.push('Ctrl');
+  if (event.altKey) modifiers.push('Alt');
+  if (event.shiftKey) modifiers.push('Shift');
+  if (event.metaKey) modifiers.push('Win');
+
+  return modifiers.length > 0 ? [...modifiers, key].join('+') : null;
+}
+
+function HotkeyRecorder({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [capturing, setCapturing] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (!capturing) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (event.key === 'Escape') {
+      setCapturing(false);
+      setError('');
+      return;
+    }
+
+    if (['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) {
+      return;
+    }
+
+    const formatted = formatHotkey(event);
+    if (!formatted) {
+      setError('请至少按一个修饰键（Ctrl / Alt / Shift / Win）');
+      return;
+    }
+
+    setError('');
+    setCapturing(false);
+    onChange(formatted);
+  };
+
+  return (
+    <div className="hotkey-recorder">
+      <Input
+        readOnly
+        value={capturing ? '请按下组合键…' : value}
+        placeholder="点击后按组合键"
+        onFocus={() => {
+          setCapturing(true);
+          setError('');
+        }}
+        onBlur={() => setCapturing(false)}
+        onKeyDown={handleKeyDown}
+        style={{ width: 230 }}
+      />
+      <Button
+        size="small"
+        onClick={() => {
+          setCapturing(false);
+          setError('');
+          onChange('');
+        }}
+      >
+        清除
+      </Button>
+      {error && <span className="hotkey-error">{error}</span>}
+    </div>
+  );
 }
 
 export default function SettingsPage({ state, themeMode, systemTheme, setThemeMode }: Props) {
@@ -224,6 +327,35 @@ export default function SettingsPage({ state, themeMode, systemTheme, setThemeMo
               style={{ marginTop: 12 }}
               content="RanKeyMap 仅用于你拥有或获授权调试的设备。"
             />
+          </section>
+
+          <section className="panel">
+            <div className="panel-title">全局快捷键</div>
+            <div className="form-row" style={{ marginTop: 8 }}>
+              <div className="form-row-copy">
+                <div className="form-row-title">开始 / 暂停监听</div>
+                <div className="form-row-desc">
+                  点击输入框后按下组合键；至少包含 Ctrl / Alt / Shift / Win 中的一个，修饰键顺序不影响识别。
+                </div>
+              </div>
+              <HotkeyRecorder
+                value={state.settings.hotkeyToggle}
+                onChange={(value) => update('hotkeyToggle', value)}
+              />
+            </div>
+            <div className="form-row">
+              <div className="form-row-copy">
+                <div className="form-row-title">停止监听</div>
+                <div className="form-row-desc">全局生效，窗口隐藏到托盘时仍可使用。</div>
+              </div>
+              <HotkeyRecorder
+                value={state.settings.hotkeyStop}
+                onChange={(value) => update('hotkeyStop', value)}
+              />
+            </div>
+            <div className="form-hint">
+              组合键由修饰键 + 一个主键组成，例如 Ctrl+Alt+P；系统或其他程序占用的快捷键会注册失败并提示。
+            </div>
           </section>
 
           <section className="panel">

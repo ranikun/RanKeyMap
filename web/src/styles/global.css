@@ -540,6 +540,7 @@ body {
 }
 
 .form-row-copy {
+  flex: 1;
   min-width: 0;
 }
 
@@ -548,6 +549,29 @@ body {
   font-weight: 550;
 }
 
+.hotkey-recorder {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.hotkey-error {
+  width: 100%;
+  margin-top: -2px;
+  text-align: right;
+  font-size: 10.5px;
+  color: rgb(var(--danger-6));
+}
+
+.form-hint {
+  margin-top: 9px;
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: var(--color-text-3);
+}
 .form-row-desc {
   margin-top: 3px;
   font-size: 11px;
@@ -661,3 +685,4 @@ body {
     border-right: 0;
   }
 }
+

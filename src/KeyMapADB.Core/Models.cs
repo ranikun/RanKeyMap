@@ -179,6 +179,8 @@ public sealed class AppSettings : ObservableObject
     private bool _killAdbOnExit = true;
     private int _minTriggerIntervalMs = 80;
     private string? _lastDeviceSerial;
+    private string _hotkeyToggle = string.Empty;
+    private string _hotkeyStop = string.Empty;
 
     /// <summary>Empty means auto-detect (bundled / PATH / Android SDK).</summary>
     public string AdbPath { get => _adbPath; set => SetProperty(ref _adbPath, value); }
@@ -198,6 +200,8 @@ public sealed class AppSettings : ObservableObject
     public bool KillAdbOnExit { get => _killAdbOnExit; set => SetProperty(ref _killAdbOnExit, value); }
     public int MinTriggerIntervalMs { get => _minTriggerIntervalMs; set => SetProperty(ref _minTriggerIntervalMs, value); }
     public string? LastDeviceSerial { get => _lastDeviceSerial; set => SetProperty(ref _lastDeviceSerial, value); }
+    public string HotkeyToggle { get => _hotkeyToggle; set => SetProperty(ref _hotkeyToggle, value); }
+    public string HotkeyStop { get => _hotkeyStop; set => SetProperty(ref _hotkeyStop, value); }
 }
 
 public sealed class AppConfig

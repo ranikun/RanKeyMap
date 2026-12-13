@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private TrayService? _tray;
     private TrayMenuWindow? _trayMenu;
     private WebUiBridge? _bridge;
+    private GlobalHotkeyService? _hotkeys;
     private bool _darkTheme = true;
     private bool _exiting;
     private bool _hiddenBalloonShown;
@@ -45,6 +46,7 @@ public partial class MainWindow : Window
 
         _initialized = true;
         CreateTray();
+        CreateHotkeys();
         await ViewModel.InitializeAsync(App.Autostart, App.StartMinimized);
         UpdateTrayState();
         await InitializeWebViewAsync();
@@ -91,6 +93,7 @@ public partial class MainWindow : Window
 
             _bridge = new WebUiBridge(WebView, ViewModel, screenshotFolder);
             _bridge.ThemeChanged += ApplyWindowTheme;
+            _bridge.HotkeysChanged += ApplyHotkeys;
             _bridge.Attach();
 
             core.SetVirtualHostNameToFolderMapping(
@@ -171,9 +174,43 @@ public partial class MainWindow : Window
         ErrorText.Visibility = Visibility.Visible;
     }
 
-    private void CreateTray()
+    private void CreateHotkeys()
     {
-        if (_tray is not null)
+        if (_hotkeys is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            _hotkeys = new GlobalHotkeyService(
+                new WindowInteropHelper(this).Handle,
+                () => Dispatcher.BeginInvoke(new Action(() => _ = ViewModel.ToggleListeningAsync())),
+                () => Dispatcher.BeginInvoke(new Action(() => _ = ViewModel.StopListeningAsync())));
+            ApplyHotkeys();
+        }
+        catch (Exception ex)
+        {
+            ViewModel.ShowToast($"全局快捷键初始化失败：{ex.Message}", ToastKind.Warning);
+        }
+    }
+
+    private void ApplyHotkeys()
+    {
+        if (_hotkeys is null)
+        {
+            return;
+        }
+
+        var error = _hotkeys.Apply(ViewModel.Settings.HotkeyToggle, ViewModel.Settings.HotkeyStop);
+        if (!string.IsNullOrWhiteSpace(error))
+        {
+            ViewModel.ShowToast(error, ToastKind.Warning);
+        }
+    }
+
+    private void CreateTray()
+    {        if (_tray is not null)
         {
             return;
         }
@@ -301,6 +338,8 @@ public partial class MainWindow : Window
         _exiting = true;
         _trayMenu?.Close();
         _trayMenu = null;
+        _hotkeys?.Dispose();
+        _hotkeys = null;
         _bridge?.Dispose();
         _bridge = null;
         _tray?.Dispose();

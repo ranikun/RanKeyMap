@@ -59,6 +59,8 @@ export interface SettingsDto {
   startMinimized: boolean;
   verboseLogging: boolean;
   killAdbOnExit: boolean;
+  hotkeyToggle: string;
+  hotkeyStop: string;
   minTriggerIntervalMs: number;
 }
 
@@ -156,6 +158,8 @@ export type SettingsKey =
   | 'startMinimized'
   | 'verboseLogging'
   | 'killAdbOnExit'
+  | 'hotkeyToggle'
+  | 'hotkeyStop'
   | 'minTriggerIntervalMs';
 
 export interface WirelessOptions {

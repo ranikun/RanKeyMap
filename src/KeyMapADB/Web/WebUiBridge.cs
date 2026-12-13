@@ -73,6 +73,9 @@ public sealed class WebUiBridge : IDisposable
     /// <summary>Raised when React asks for a native window chrome theme change.</summary>
     public event Action<bool>? ThemeChanged;
 
+    /// <summary>Raised after the two global hotkey strings change.</summary>
+    public event Action? HotkeysChanged;
+
     public void Attach()
     {
         if (_webView.CoreWebView2 is null)
@@ -557,6 +560,14 @@ public sealed class WebUiBridge : IDisposable
             case "killAdbOnExit":
                 _vm.Settings.KillAdbOnExit = value.GetBoolean();
                 break;
+            case "hotkeyToggle":
+                _vm.Settings.HotkeyToggle = value.GetString() ?? string.Empty;
+                HotkeysChanged?.Invoke();
+                break;
+            case "hotkeyStop":
+                _vm.Settings.HotkeyStop = value.GetString() ?? string.Empty;
+                HotkeysChanged?.Invoke();
+                break;
             case "minTriggerIntervalMs":
                 _vm.Settings.MinTriggerIntervalMs = Math.Clamp(value.GetInt32(), 0, 60_000);
                 break;
@@ -646,6 +657,8 @@ public sealed class WebUiBridge : IDisposable
                 startMinimized = _vm.Settings.StartMinimized,
                 verboseLogging = _vm.Settings.VerboseLogging,
                 killAdbOnExit = _vm.Settings.KillAdbOnExit,
+                hotkeyToggle = _vm.Settings.HotkeyToggle,
+                hotkeyStop = _vm.Settings.HotkeyStop,
                 minTriggerIntervalMs = _vm.Settings.MinTriggerIntervalMs
             },
             logs = _vm.Logs.TakeLast(300).Select(entry => new

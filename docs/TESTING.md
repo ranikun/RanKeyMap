@@ -419,6 +419,7 @@ digits=[9]
 13. 目录反馈：设置页点击“打开配置目录”后弹出“已打开配置目录。”Toast；日志目录同样处理。
 14. 截图复用回归：启动时清除旧的 `%APPDATA%\ADBKeyMap\shots\screenshot-*.png`；每次成功截图使用 `screenshot-{version}-{ticks}.png` 唯一文件名，并强制覆盖写入；重启后截图文件名与内容均变化，不再使用上次会话的旧图。
 15. 退出清理：设置页提供“退出时结束 ADB 服务”开关（默认开启，带 info Tooltip）。从托盘菜单点击“退出 RanKeyMap”后，开启时 `ADBKeyMap.exe` 与 `adb.exe` 均为 0；关闭时应用退出但 adb server 保留。实现为退出时先 `adb kill-server`，再按配置的 adb 路径兜底结束残留 server 进程。
+16. 全局快捷键：设置页录制 `Ctrl+Alt+P`（开始/暂停）和 `Ctrl+Alt+S`（停止），保存到配置；实际发送两种修饰键顺序（Ctrl→Alt→P、Alt→Ctrl→P）均触发监听开始，`Ctrl+Alt+S` 触发停止。快捷键使用 Win32 `RegisterHotKey`，窗口隐藏到托盘仍生效。
 
 未回归：托盘关闭/重开、导入/导出文件选择、扫描局域网 Modal 的真实设备交互、高 DPI 多显示器、真实腾讯游戏。
 
