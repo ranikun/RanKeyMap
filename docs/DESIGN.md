@@ -12,24 +12,38 @@
 
 ## 2. 总体架构
 
+当前架构是 **WPF 宿主 + WebView2 + React/Arco**。WPF 不再包含 `DevicePage`、`MappingsPage`、`EditorPage` 等 WPF Page；所有业务页面、弹窗、主题和交互都由 WebView2 内的 React 渲染。
+
 ```text
-┌─────────────────────────────────────────────────────────────┐
-│ WPF (KeyMapADB)                                             │
-│  MainWindow / DevicePage / MappingsPage / EditorPage        │
-│  RunPage / SettingsPage / Dialogs                           │
-│                          │                                  │
-│                    MainViewModel                            │
-│      ┌───────────────┼────────────────┬──────────────┐      │
-│      │               │                │              │      │
-│ KeyboardHook   MappingRunner      AdbService     ConfigService
-│      │               │                │              │      │
-│ Win32 WH_KEYBOARD_LL  Channel       Process         JSON/atomic
-│      │               │                │              │      │
-│  user32.dll      adb.exe           adb server     %APPDATA%
-└─────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────┐
+│ Windows 桌面进程  ADBKeyMap.exe                                    │
+│                                                                    │
+│  WPF Host                                                          │
+│  ├─ MainWindow：原生窗口 / DWM 标题栏 / 启动加载层                  │
+│  ├─ TrayService：托盘图标 + WPF 原生托盘菜单                       │
+│  ├─ WebView2：本地 app.local 页面容器                              │
+│  └─ WebUiBridge：JSON 命令 / 状态快照 / 事件                       │
+│                         │ postMessage                              │
+│                         ▼                                          │
+│  React 18 + Arco Design（web/dist）                                │
+│  设备管理 / 映射管理 / 坐标编辑 / 运行与日志 / 设置 / 弹窗          │
+│                         │ invoke(command)                          │
+│                         ▼                                          │
+│  MainViewModel / AppCommands                                       │
+│  ├─ OrderedKeyboardEventDispatcher                                  │
+│  │    ← KeyboardHookService（WH_KEYBOARD_LL）                       │
+│  │    ← RawKeyboardInputService（RIDEV_INPUTSINK）                  │
+│  ├─ MappingRunner：有界 Channel + 单 worker                         │
+│  ├─ AdbService / ConfigService / LogService                         │
+│  └─ WindowsToastService：全局快捷键原生通知                         │
+│              │                         │                           │
+│         user32.dll                 adb.exe / adb server            │
+│                                                                    │
+│  KeyMapADB.Core.dll：不依赖 WPF 的模型、ADB、配置、输入和触发执行   │
+└────────────────────────────────────────────────────────────────────┘
 ```
 
-Core 库不依赖 WPF，负责模型、ADB 解析/调用、配置、键盘钩子、触发队列；WPF 层只做状态编排和展示。
+`KeyMapADB.Core` 不依赖 WPF，负责模型、ADB 解析/调用、配置、键盘输入、触发队列；WPF 层只做窗口/托盘/WebView2 宿主、状态编排和原生能力，业务页面全部属于 React 应用。
 
 ## 3. 线程模型
 
@@ -39,7 +53,7 @@ Core 库不依赖 WPF，负责模型、ADB 解析/调用、配置、键盘钩子
 | React renderer | Arco 页面、表单、主题、截图显示 | 通过 JSON 桥调用 .NET，不直接访问 ADB/钩子 |
 | KeyboardHook 专用 STA 线程 | `SetWindowsHookEx(WH_KEYBOARD_LL)` + 消息循环 | 回调只读取结构、判断、入队；不访问 UI |
 | Raw Input 专用 STA 线程 | `RIDEV_INPUTSINK` 消息窗口 + `WM_INPUT` | 后台接收键盘；不能拦截，只作为兜底 |
-| ThreadPool（钩子事件分发） | 把 KeyDown 事件交给 UI Dispatcher | 防止 UI 慢导致输入管线卡顿 |
+| Ordered input consumer | 从统一有界 Channel 顺序取出 Hook/Raw Input 事件并分发 | 单消费者保证提交顺序；生产端只 `TryWrite`，队列满时丢弃并计数，不阻塞钩子 |
 | MappingRunner worker | 顺序执行触发请求 | 单工作线程，保证多键触发的点击顺序稳定 |
 | ADB 进程 | 每次 `adb -s ... shell ...` 独立进程 | 有超时、可取消、可杀进程树 |
 
@@ -153,8 +167,10 @@ AppConfig
  │       └─ Enabled
  └─ Settings
      ├─ AdbPath
-     ├─ SuppressMappedKeys / IgnoreInjectedKeys
-     ├─ MinimizeToTray / StartMinimized
+     ├─ SuppressMappedKeys / IgnoreInjectedKeys / RawInputOnly
+     ├─ MinimizeToTray / StartMinimized / KillAdbOnExit
+     ├─ HotkeyToggle / HotkeyStop
+     ├─ UseNativeHotkeyToast
      ├─ VerboseLogging
      ├─ MinTriggerIntervalMs
      └─ LastDeviceSerial
@@ -177,9 +193,9 @@ AppConfig
 
 旋转屏幕后应重新截图；程序不会自动旋转已保存的坐标。
 
-## 7. UI 结构
+## 7. UI 结构（React + Arco）
 
-| 页面 | 作用 |
+| React 页面/组件 | 作用 |
 |---|---|
 | 设备管理 | 设备列表、状态、详情、USB/无线连接、ADB 路径、扫描局域网 |
 | 映射管理 | 方案选择/新建/重命名/复制/删除；映射行启用开关、编辑、删除；导入导出 |
@@ -187,6 +203,8 @@ AppConfig
 | 运行与日志 | 启动/暂停/停止、状态、触发统计、实时日志、日志目录 |
 | 设置 | ADB 路径、钩子行为、最小间隔、详细日志、托盘/启动行为 |
 | 局域网发现弹窗 | mDNS 候选、设备名/序列号/API、连接、配对 |
+
+上表描述的是 WebView2 内的 React 页面/组件，**不是 WPF Page 类**。WPF 侧没有对应的 `DevicePage.xaml`、`MappingsPage.xaml`、`EditorPage.xaml`、`RunPage.xaml`、`SettingsPage.xaml`；不要再按这些旧类维护导航或页面状态。
 
 UI 宿主：WPF `MainWindow` 只包含原生窗口、托盘和 `WebView2`；页面由 React 18 + Arco Design 渲染。`WebUiBridge` 通过 JSON 命令和状态快照连接两端；截图通过 `shot.local` 虚拟站点加载，不进入状态消息。主题由 `body[arco-theme]` + Arco CSS 变量切换，并同步 DWM 标题栏明暗。
 
@@ -219,7 +237,7 @@ UI 宿主：WPF `MainWindow` 只包含原生窗口、托盘和 `WebView2`；页�
 2. 不使用 minitouch/`sendevent`：避免额外二进制、Root 或设备适配成本；P2 可加。
 3. 使用单工作线程：保证多键触发顺序稳定，代价是极端并发下吞吐有限（通常不是本工具瓶颈）。
 4. 一次触发一条 shell：减少往返，但无法在中途精确暂停某一次点击；停止会取消整个命令。
-5. 只支持单键：组合键、长按手势、滑动、多点触控不在 P0/P1 范围。
+5. 映射触发键只支持单键；全局“开始/暂停/停止”快捷键支持单键或键集合组合。长按手势、滑动、多点触控不在 P0/P1 范围。
 6. mDNS 只做发现，不做自动配对；配对码必须由用户在手机上看取并输入。设备停止广播时，`adb mdns services` 缓存与手动 IP 连接仍是兜底。
 
 ## 11. 后续路线
