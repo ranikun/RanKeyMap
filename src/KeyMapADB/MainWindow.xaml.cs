@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private TrayMenuWindow? _trayMenu;
     private WebUiBridge? _bridge;
     private GlobalHotkeyService? _hotkeys;
+    private readonly SemaphoreSlim _hotkeyActionGate = new(1, 1);
     private bool _darkTheme = true;
     private bool _exiting;
     private bool _hiddenBalloonShown;
@@ -218,49 +219,41 @@ public partial class MainWindow : Window
     }
 
     private Task RunHotkeyToggleAsync() =>
-        RunWithGlobalToastAsync(() => ViewModel.ToggleListeningAsync());
+        RunWithGlobalToastAsync(() => ViewModel.ToggleListeningForHotkeyAsync());
 
     private Task RunHotkeyStopAsync() =>
-        RunWithGlobalToastAsync(() => ViewModel.StopListeningAsync());
+        RunWithGlobalToastAsync(() => ViewModel.StopListeningForHotkeyAsync());
 
-    private async Task RunWithGlobalToastAsync(Func<Task> action)
+    private async Task RunWithGlobalToastAsync(Func<Task<HotkeyResult>> action)
     {
-        if (!ViewModel.Settings.UseNativeHotkeyToast)
+        await _hotkeyActionGate.WaitAsync();
+        try
         {
+            HotkeyResult result;
             try
             {
-                await action();
+                result = await action();
             }
             catch (Exception ex)
             {
-                ViewModel.ShowToast("快捷键执行失败：" + ex.Message, ToastKind.Error);
+                result = new HotkeyResult("快捷键执行失败：" + ex.Message, ToastKind.Error);
             }
 
-            return;
-        }
+            if (!ViewModel.Settings.UseNativeHotkeyToast)
+            {
+                ViewModel.ShowToast(result.Message, result.Kind);
+                return;
+            }
 
-        var previousSuppression = ViewModel.SuppressInAppToast;
-        ViewModel.SuppressInAppToast = true;
-        try
-        {
-            await action();
-        }
-        catch (Exception ex)
-        {
-            ViewModel.ShowToast("快捷键执行失败：" + ex.Message, ToastKind.Error);
+            if (!WindowsToastService.Show(result.Message, result.Kind))
+            {
+                // Fallback if Windows notifications are unavailable.
+                ViewModel.ShowToast(result.Message, result.Kind);
+            }
         }
         finally
         {
-            ViewModel.SuppressInAppToast = previousSuppression;
-        }
-
-        var message = string.IsNullOrWhiteSpace(ViewModel.ToastMessage)
-            ? "RanKeyMap 状态已更新"
-            : ViewModel.ToastMessage;
-        if (!WindowsToastService.Show(message, ViewModel.ToastKind))
-        {
-            // Fallback if Windows notifications are unavailable.
-            ViewModel.ShowToast(message, ViewModel.ToastKind);
+            _hotkeyActionGate.Release();
         }
     }
 

@@ -30,6 +30,7 @@ public sealed class RawKeyboardInputService : IDisposable
 
     private readonly object _lifecycleLock = new();
     private readonly object _stateLock = new();
+    private readonly OrderedKeyboardEventDispatcher? _inputDispatcher;
     private readonly HashSet<int> _keysDown = new();
     private Thread? _thread;
     private uint _threadId;
@@ -37,6 +38,11 @@ public sealed class RawKeyboardInputService : IDisposable
     private string? _className;
     private Exception? _startException;
     private bool _registered;
+
+    public RawKeyboardInputService(OrderedKeyboardEventDispatcher? inputDispatcher = null)
+    {
+        _inputDispatcher = inputDispatcher;
+    }
 
     public event EventHandler<GlobalKeyEventArgs>? KeyDown;
     public event EventHandler<GlobalKeyEventArgs>? KeyUp;
@@ -322,18 +328,31 @@ public sealed class RawKeyboardInputService : IDisposable
                 }
             }
 
-            var args = new GlobalKeyEventArgs(virtualKey, raw.Keyboard.MakeCode, false, isRepeat);
-            ThreadPool.QueueUserWorkItem(_ =>
+            if (_inputDispatcher is not null)
             {
-                if (isDown)
+                _inputDispatcher.TryPublish(
+                    KeyboardInputSource.RawInput,
+                    virtualKey,
+                    raw.Keyboard.MakeCode,
+                    false,
+                    isRepeat,
+                    isDown);
+            }
+            else
+            {
+                var args = new GlobalKeyEventArgs(virtualKey, raw.Keyboard.MakeCode, false, isRepeat);
+                ThreadPool.QueueUserWorkItem(_ =>
                 {
-                    KeyDown?.Invoke(this, args);
-                }
-                else
-                {
-                    KeyUp?.Invoke(this, args);
-                }
-            });
+                    if (isDown)
+                    {
+                        KeyDown?.Invoke(this, args);
+                    }
+                    else
+                    {
+                        KeyUp?.Invoke(this, args);
+                    }
+                });
+            }
         }
         finally
         {

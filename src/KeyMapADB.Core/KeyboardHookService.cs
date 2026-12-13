@@ -42,12 +42,18 @@ public sealed class KeyboardHookService : IDisposable
     private readonly object _lifecycleLock = new();
     private readonly object _captureLock = new();
     private readonly object _stateLock = new();
+    private readonly OrderedKeyboardEventDispatcher? _inputDispatcher;
     private readonly HashSet<int> _keysDown = new();
     private Thread? _thread;
     private uint _threadId;
     private IntPtr _hook;
     private int _lastInstallError;
     private TaskCompletionSource<KeyCaptureResult>? _captureSource;
+
+    public KeyboardHookService(OrderedKeyboardEventDispatcher? inputDispatcher = null)
+    {
+        _inputDispatcher = inputDispatcher;
+    }
 
     /// <summary>Return true to swallow the key. Called synchronously on the hook thread.</summary>
     public Func<int, bool, bool>? ShouldSuppress { get; set; }
@@ -293,18 +299,31 @@ public sealed class KeyboardHookService : IDisposable
                 }
 
                 var suppress = instance.ShouldSuppress?.Invoke(vk, injected) == true;
-                var args = new GlobalKeyEventArgs(vk, data.scanCode, injected, false);
-                ThreadPool.QueueUserWorkItem(_ =>
+                if (instance._inputDispatcher is not null)
                 {
-                    try
+                    instance._inputDispatcher.TryPublish(
+                        KeyboardInputSource.Hook,
+                        vk,
+                        data.scanCode,
+                        injected,
+                        false,
+                        true);
+                }
+                else
+                {
+                    var args = new GlobalKeyEventArgs(vk, data.scanCode, injected, false);
+                    ThreadPool.QueueUserWorkItem(_ =>
                     {
-                        instance.KeyDown?.Invoke(instance, args);
-                    }
-                    catch
-                    {
-                        // Never let a subscriber break the hook callback.
-                    }
-                });
+                        try
+                        {
+                            instance.KeyDown?.Invoke(instance, args);
+                        }
+                        catch
+                        {
+                            // Never let a subscriber break the hook callback.
+                        }
+                    });
+                }
 
                 return suppress ? new IntPtr(1) : CallNextHookEx(instance._hook, nCode, wParam, lParam);
             }
@@ -316,18 +335,31 @@ public sealed class KeyboardHookService : IDisposable
 
             instance.HotkeyHandler?.Invoke(vk, false);
 
-            var upArgs = new GlobalKeyEventArgs(vk, data.scanCode, injected, false);
-            ThreadPool.QueueUserWorkItem(_ =>
+            if (instance._inputDispatcher is not null)
             {
-                try
+                instance._inputDispatcher.TryPublish(
+                    KeyboardInputSource.Hook,
+                    vk,
+                    data.scanCode,
+                    injected,
+                    false,
+                    false);
+            }
+            else
+            {
+                var upArgs = new GlobalKeyEventArgs(vk, data.scanCode, injected, false);
+                ThreadPool.QueueUserWorkItem(_ =>
                 {
-                    instance.KeyUp?.Invoke(instance, upArgs);
-                }
-                catch
-                {
-                    // Ignore subscriber failures.
-                }
-            });
+                    try
+                    {
+                        instance.KeyUp?.Invoke(instance, upArgs);
+                    }
+                    catch
+                    {
+                        // Ignore subscriber failures.
+                    }
+                });
+            }
         }
         catch
         {
@@ -465,4 +497,3 @@ public sealed class KeyboardHookService : IDisposable
     [DllImport("kernel32.dll")]
     private static extern uint GetCurrentThreadId();
 }
-

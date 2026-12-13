@@ -2,7 +2,7 @@
 
 测试日期：2026-12-12（本仓库自动化/维护者记录）；2026-12-13 用户实机验收  
 测试机器：Windows 11 build 26300，x64  
-应用：RanKeyMap 2.1.1（.NET 8 + WebView2 + React/Arco，自包含）  
+应用：RanKeyMap 2.1.2（.NET 8 + WebView2 + React/Arco，自包含）
 Android：Google APIs x86_64 模拟器，Android 14（API 34），1080×2400  
 ADB：37.0.3（platform-tools），协议 41
 
@@ -422,6 +422,8 @@ digits=[9]
 16. 全局快捷键：设置页录制 `Ctrl+Alt+P`（开始/暂停）和 `Ctrl+Alt+S`（停止）；实际发送两种修饰键顺序均触发。另支持单键（F8）和普通键组合（A+B），支持窗口隐藏时触发；Win 或含 Win 的组合被拒绝。录制快捷键期间全局匹配暂停，避免边改边触发。
 17. 快捷键录制：`A+B` 需要按住 A 再按 B，松开全部按键后提交；`Ctrl+Alt+P` 与 `Alt+Ctrl+P` 规范化保存为同一组合。
 18. 快捷键原生通知：快捷键状态反馈改为 Windows 原生 Toast 通知，不再使用页面内 Arco Toast，也不启动独立窗口；通知由 Windows 通知中心承载，不抢焦点。设置页提供“使用 Windows 原生通知”开关（默认开启，配置项 `useNativeHotkeyToast`）；关闭后快捷键反馈回退为窗口内 Arco Toast，不再调用 Windows 通知 API。
+19. 键盘事件顺序：Hook 与 Raw Input 不再逐事件投递 ThreadPool，而是写入同一个有界 `OrderedKeyboardEventDispatcher` Channel，由单消费者按提交顺序分发；生产端只使用 `TryWrite`，队列满时丢弃并记录丢弃数量。新增单元测试验证 100 个混合来源事件按顺序到达。
+20. 快捷键结果隔离：快捷键动作返回独立的 `HotkeyResult`，不再通过 `SuppressInAppToast`、`ToastMessage` 等全局状态传递结果；MainWindow 用信号量串行化快捷键动作，每个动作只发送自己的通知内容。
 
 未回归：托盘关闭/重开、导入/导出文件选择、扫描局域网 Modal 的真实设备交互、高 DPI 多显示器、真实腾讯游戏。
 
@@ -442,9 +444,6 @@ dotnet run --project .\tools\KeyMapADB.Verify -- \
 # 应用
 .\dist\ADBKeyMap\ADBKeyMap.exe
 ```
-
-
-
 
 
 

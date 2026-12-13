@@ -23,12 +23,16 @@ public enum ToastKind
     Error
 }
 
+/// <summary>Per-operation result, so concurrent hotkey actions never share toast state.</summary>
+public sealed record HotkeyResult(string Message, ToastKind Kind);
+
 public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 {
     private readonly ConfigService _configService;
     private readonly AdbService _adb;
-    private readonly KeyboardHookService _hook = new();
-    private readonly RawKeyboardInputService _rawKeyboard = new();
+    private readonly OrderedKeyboardEventDispatcher _inputEvents;
+    private readonly KeyboardHookService _hook;
+    private readonly RawKeyboardInputService _rawKeyboard;
     private readonly ConcurrentDictionary<int, long> _lastInputTicks = new();
     private readonly MappingRunner _runner;
     private readonly LogService _log;
@@ -63,7 +67,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private Brush _toastBrush = Brushes.Transparent;
     private int _triggerCount;
     private int _toastSequence;
-    private bool _suppressInAppToast;
     private int _screenshotVersion;
     private ToastKind _toastKind = ToastKind.Info;
     private string _lastTriggerText = "尚无触发";
@@ -82,6 +85,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _runner = new MappingRunner(_adb, _log);
         Editor = new MappingEditorViewModel();
         _dispatcher = Dispatcher.CurrentDispatcher;
+        _inputEvents = new OrderedKeyboardEventDispatcher();
+        _hook = new KeyboardHookService(_inputEvents);
+        _rawKeyboard = new RawKeyboardInputService(_inputEvents);
 
         Profiles = _config.Profiles;
         Logs = _log.Entries;
@@ -102,8 +108,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
         Commands = new AppCommands(this);
         _hook.ShouldSuppress = ShouldSuppress;
-        _hook.KeyDown += OnGlobalKeyDown;
-        _rawKeyboard.KeyDown += OnRawKeyDown;
+        _inputEvents.KeyDown += OnOrderedKeyDown;
+        _inputEvents.EventsDropped += count =>
+            _dispatcher.BeginInvoke(() =>
+                _log.Log(LogLevel.Warning, $"键盘事件队列已满，已丢弃 {count} 个事件。"));
         _runner.StateChanged += (_, state) => _dispatcher.BeginInvoke(() => ApplyRunnerState(state));
         _runner.Completed += (_, result) => _dispatcher.BeginInvoke(() => OnTriggerCompleted(result));
         _config.Settings.PropertyChanged += SettingsOnPropertyChanged;
@@ -135,7 +143,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public string ConfigPath => _configService.ConfigPath;
     public string ConfigDirectory { get; }
     public string LogDirectory { get; }
-    public string VersionText => "2.1.1";
+    public string VersionText => "2.1.2";
     public string BuildText => ".NET 8 · WebView2 · Arco Design";
 
     public event EventHandler<string>? NavigationRequested;
@@ -286,11 +294,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public int TriggerCount { get => _triggerCount; private set => SetProperty(ref _triggerCount, value); }
     public int ToastSequence { get => _toastSequence; private set => SetProperty(ref _toastSequence, value); }
     public ToastKind ToastKind => _toastKind;
-    public bool SuppressInAppToast
-    {
-        get => _suppressInAppToast;
-        set => _suppressInAppToast = value;
-    }
     public int ScreenshotVersion { get => _screenshotVersion; private set => SetProperty(ref _screenshotVersion, value); }
     public byte[]? ScreenshotBytes => _screenshotBytes;
     public string? ScreenshotSerial => _screenshotSerial;
@@ -388,6 +391,16 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _hook.HotkeyHandler = handler;
     }
 
+    private HotkeyResult Notify(string message, ToastKind kind, bool showToast)
+    {
+        if (showToast)
+        {
+            ShowToast(message, kind);
+        }
+
+        return new HotkeyResult(message, kind);
+    }
+
     public void ShowToast(string message, ToastKind kind = ToastKind.Info)
     {
         ToastMessage = message;
@@ -400,11 +413,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             ToastKind.Error => "DangerBrush",
             _ => "AccentBrush"
         }) ?? Brushes.Gray);
-
-        if (SuppressInAppToast)
-        {
-            return;
-        }
 
         ToastSequence++;
         ToastVisible = true;
@@ -1290,24 +1298,26 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         ShowToast("坐标已换算。", ToastKind.Success);
     }
 
-    public async Task StartListeningAsync()
+    public Task StartListeningAsync() => StartListeningCoreAsync(showToast: true);
+
+    public Task<HotkeyResult> StartListeningForHotkeyAsync() =>
+        StartListeningCoreAsync(showToast: false);
+
+    private async Task<HotkeyResult> StartListeningCoreAsync(bool showToast)
     {
         if (SelectedDevice is null || !SelectedDevice.IsOnline)
         {
-            ShowToast("请先选择一台在线设备。", ToastKind.Warning);
-            return;
+            return Notify("请先选择一台在线设备。", ToastKind.Warning, showToast);
         }
 
         if (SelectedProfile is null || !SelectedProfile.Mappings.Any(m => m.Enabled))
         {
-            ShowToast("当前方案没有启用的映射。", ToastKind.Warning);
-            return;
+            return Notify("当前方案没有启用的映射。", ToastKind.Warning, showToast);
         }
 
         if (!_adb.IsConfigured)
         {
-            ShowToast("ADB 未就绪，无法启动。", ToastKind.Error);
-            return;
+            return Notify("ADB 未就绪，无法启动。", ToastKind.Error, showToast);
         }
 
         if (!IsElevated)
@@ -1325,12 +1335,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 currentWidth is > 0 && currentHeight is > 0 &&
                 (currentWidth != _screenshotWidth || currentHeight != _screenshotHeight))
             {
-                ShowToast(
+                var rotationResult = Notify(
                     $"屏幕已旋转或分辨率变化（截图 {_screenshotWidth}×{_screenshotHeight}，当前 {currentWidth}×{currentHeight}）。请重新截图校准后再启动。",
-                    ToastKind.Warning);
+                    ToastKind.Warning,
+                    showToast);
                 _log.Log(LogLevel.Warning,
                     $"拒绝启动：截图尺寸 {_screenshotWidth}×{_screenshotHeight} 与当前显示 {currentWidth}×{currentHeight} 不一致。");
-                return;
+                return rotationResult;
             }
 
             var screenWidth = currentWidth ?? (Screenshot is not null ? _screenshotWidth : SelectedDevice.ScreenWidth);
@@ -1408,13 +1419,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
                 _log.Log(LogLevel.Warning,
                     "Raw Input 兼容模式：按键可以触发映射，但不会从游戏中拦截原键。");
-                ShowToast("Raw Input 兼容模式：可捕获游戏按键，但原键仍会传给游戏。", ToastKind.Warning);
+                Notify("Raw Input 兼容模式：可捕获游戏按键，但原键仍会传给游戏。", ToastKind.Warning, showToast);
             }
             else if (!_hook.IsRunning)
             {
                 _log.Log(LogLevel.Warning,
                     "低层键盘钩子不可用，已切换到 Raw Input 兼容模式；按键可以触发，但无法从游戏中拦截。");
-                ShowToast("已使用 Raw Input 兼容模式：可捕获游戏按键，但无法拦截原键。", ToastKind.Warning);
+                Notify("已使用 Raw Input 兼容模式：可捕获游戏按键，但无法拦截原键。", ToastKind.Warning, showToast);
             }
             else if (!_rawKeyboard.IsRunning)
             {
@@ -1426,50 +1437,56 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             UpdateSuppressKeys();
             _log.Log(LogLevel.Success,
                 $"开始监听：{SelectedDevice.DisplayName} / {SelectedProfile.Name} / {SelectedProfile.EnabledCount} 条映射。");
-            ShowToast("监听已启动。最小化或关闭到托盘后仍会生效。", ToastKind.Success);
+            return Notify("监听已启动。最小化或关闭到托盘后仍会生效。", ToastKind.Success, showToast);
         }
         catch (Exception ex)
         {
             _log.Log(LogLevel.Error, $"启动监听失败：{ex.Message}");
-            ShowToast("启动失败：" + ex.Message, ToastKind.Error);
             await _runner.StopAsync();
             _hook.Stop();
             _rawKeyboard.Stop();
             ApplyRunnerState(RunnerState.Stopped);
+            return Notify("启动失败：" + ex.Message, ToastKind.Error, showToast);
         }
     }
 
-    public void PauseListening()
+    public void PauseListening() => PauseListeningCore(showToast: true);
+
+    private HotkeyResult PauseListeningCore(bool showToast)
     {
         _runner.Pause();
         UpdateSuppressKeys();
-        ShowToast("监听已暂停。", ToastKind.Info);
+        return Notify("监听已暂停。", ToastKind.Info, showToast);
     }
 
-    public async Task StopListeningAsync()
+    public Task StopListeningAsync() => StopListeningCoreAsync(showToast: true);
+
+    public Task<HotkeyResult> StopListeningForHotkeyAsync() =>
+        StopListeningCoreAsync(showToast: false);
+
+    private async Task<HotkeyResult> StopListeningCoreAsync(bool showToast)
     {
         await _runner.StopAsync();
         _hook.Stop();
         _rawKeyboard.Stop();
         KeyboardHookStateChanged?.Invoke(false);
         UpdateSuppressKeys();
-        ShowToast("监听已停止。", ToastKind.Info);
+        return Notify("监听已停止。", ToastKind.Info, showToast);
     }
 
-    public async Task ToggleListeningAsync()
+    public Task ToggleListeningAsync() => ToggleListeningCoreAsync(showToast: true);
+
+    public Task<HotkeyResult> ToggleListeningForHotkeyAsync() =>
+        ToggleListeningCoreAsync(showToast: false);
+
+    private async Task<HotkeyResult> ToggleListeningCoreAsync(bool showToast)
     {
         if (RunState == RunnerState.Running)
         {
-            PauseListening();
+            return PauseListeningCore(showToast);
         }
-        else if (RunState == RunnerState.Paused)
-        {
-            await StartListeningAsync();
-        }
-        else
-        {
-            await StartListeningAsync();
-        }
+
+        return await StartListeningCoreAsync(showToast);
     }
 
     public async Task RestartAdbAsync()
@@ -2047,14 +2064,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
     }
 
-    private void OnGlobalKeyDown(object? sender, GlobalKeyEventArgs e)
+    private void OnOrderedKeyDown(OrderedKeyEventArgs e)
     {
-        HandleKeyDown(e.VirtualKey, e.IsInjected, e.IsRepeat, "hook");
-    }
-
-    private void OnRawKeyDown(object? sender, GlobalKeyEventArgs e)
-    {
-        HandleKeyDown(e.VirtualKey, e.IsInjected, e.IsRepeat, "raw");
+        HandleKeyDown(
+            e.VirtualKey,
+            e.IsInjected,
+            e.IsRepeat,
+            e.Source == KeyboardInputSource.Hook ? "hook" : "raw");
     }
 
     private void HandleKeyDown(int virtualKey, bool injected, bool isRepeat, string source)
@@ -2187,6 +2203,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         _hook.Dispose();
         _rawKeyboard.Dispose();
+        _inputEvents.Dispose();
         _log.Dispose();
     }
 }
@@ -2266,5 +2283,3 @@ public sealed class AppCommands
     public ICommand OpenConfigFolder { get; }
     public ICommand Navigate { get; }
 }
-
-

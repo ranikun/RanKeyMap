@@ -31,6 +31,7 @@
 - React 18 + Arco Design 负责全部页面、弹窗、主题和交互。
 - 全局快捷键反馈默认使用 Windows 原生 Toast 通知，可在设置页关闭并回退为窗口内 Toast。
 - .NET Core 继续负责 ADB、mDNS、键盘钩子/Raw Input、映射执行、配置和日志。
+- 键盘 Hook 与 Raw Input 的事件统一写入有界 Channel，由单消费者按提交顺序处理；队列满时丢弃并计数，不阻塞钩子回调。
 - 前后端通过 `WebUiBridge` 的 JSON 命令/状态快照通信；坐标编辑使用设备原始像素。
 - 版本锁定：React 18.3.1、`@arco-design/web-react` 2.66.19、Vite 6.0.7、WebView2 1.0.4370.26。
 - 原生通知：`Microsoft.Toolkit.Uwp.Notifications` 7.1.3。
@@ -296,6 +297,5 @@ dist/                      发布产物（构建后生成）
 本项目代码使用 MIT License。发布包中的 Android Platform-Tools 来自 Google，遵循其自带 `NOTICE.txt` 与 Android SDK 许可；详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 本项目仅用于你拥有或获授权调试的设备。请遵守目标设备、应用与所在地区的法律法规。
-
 
 
