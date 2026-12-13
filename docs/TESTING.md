@@ -2,7 +2,7 @@
 
 测试日期：2026-12-12（本仓库自动化/维护者记录）；2026-12-13 用户实机验收  
 测试机器：Windows 11 build 26300，x64  
-应用：RanKeyMap 2.0.0（.NET 8 + WebView2 + React/Arco，自包含）  
+应用：RanKeyMap 2.1.0（.NET 8 + WebView2 + React/Arco，自包含）  
 Android：Google APIs x86_64 模拟器，Android 14（API 34），1080×2400  
 ADB：37.0.3（platform-tools），协议 41
 
@@ -437,6 +437,7 @@ dotnet run --project .\tools\KeyMapADB.Verify -- \
 # 应用
 .\dist\ADBKeyMap\ADBKeyMap.exe
 ```
+
 
 
 
