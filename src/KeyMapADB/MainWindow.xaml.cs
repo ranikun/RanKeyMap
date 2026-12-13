@@ -235,9 +235,9 @@ public partial class MainWindow : Window
         var message = string.IsNullOrWhiteSpace(ViewModel.ToastMessage)
             ? "RanKeyMap 状态已更新"
             : ViewModel.ToastMessage;
-        if (!GlobalToastService.Show(message, ViewModel.ToastKind))
+        if (!WindowsToastService.Show(message, ViewModel.ToastKind))
         {
-            // Development fallback if the WinUI toast executable is absent.
+            // Fallback if Windows notifications are unavailable.
             ViewModel.ShowToast(message, ViewModel.ToastKind);
         }
     }

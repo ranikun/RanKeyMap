@@ -75,17 +75,6 @@ Write-Host "发布自包含版本到 $out ..."
     -p:PublishReadyToRun=false -p:DebugType=none -o $out
 if ($LASTEXITCODE -ne 0) { throw '发布失败。' }
 
-$toastOut = Join-Path $out 'Toast'
-Write-Host "发布 WinUI 3 全局轻提示到 $toastOut ..."
-& $dotnet publish (Join-Path $root 'src\KeyMapADB.Toast\KeyMapADB.Toast.csproj') `
-    -c $Configuration -r $Runtime --self-contained true `
-    -p:WindowsAppSDKSelfContained=true -p:WindowsPackageType=None `
-    -p:PublishReadyToRun=false -p:DebugType=none -o $toastOut
-if ($LASTEXITCODE -ne 0) { throw 'WinUI 3 轻提示发布失败。' }
-if (-not (Test-Path (Join-Path $toastOut 'KeyMapADB.Toast.exe'))) {
-    throw 'WinUI 3 轻提示产物缺失：Toast\KeyMapADB.Toast.exe。'
-}
-
 Copy-Item $platformTools (Join-Path $out 'platform-tools') -Recurse -Force
 Copy-Item (Join-Path $root 'README.md') $out -Force
 Copy-Item (Join-Path $root 'LICENSE') $out -Force
@@ -96,4 +85,4 @@ if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path (Join-Path $out '*') -DestinationPath $zip -CompressionLevel Optimal
 Write-Host "完成：$out"
 Write-Host "压缩包：$zip"
-Write-Host '运行：dist\ADBKeyMap\ADBKeyMap.exe (含 Toast\KeyMapADB.Toast.exe)'
+Write-Host '运行：dist\ADBKeyMap\ADBKeyMap.exe'
