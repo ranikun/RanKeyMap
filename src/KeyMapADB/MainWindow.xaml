@@ -18,7 +18,7 @@
                        HorizontalAlignment="Center" />
                 <TextBlock Text="RanKeyMap" Foreground="#E8EDF6" FontSize="22" FontWeight="SemiBold"
                            HorizontalAlignment="Center" Margin="0,18,0,0" />
-                <TextBlock Text="正在启动 Arco Design 界面…" Foreground="#8792A6" FontSize="12"
+                <TextBlock Text="看起来像梨，闻起来像梨，尝起来味道也像梨..." Foreground="#8792A6" FontSize="12"
                            HorizontalAlignment="Center" Margin="0,6,0,18" />
                 <ProgressBar IsIndeterminate="True" Height="3" Width="220" Foreground="#165DFF" Background="#1B2432" />
                 <TextBlock x:Name="ErrorText" Foreground="#F87171" FontSize="12" TextWrapping="Wrap"
