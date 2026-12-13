@@ -608,14 +608,15 @@ body {
 }
 
 .toast-content {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  max-width: 460px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(460px, calc(100vw - 120px));
+  vertical-align: middle;
+  text-align: left;
 }
 
 .toast-message {
-  flex: 1;
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
@@ -623,13 +624,17 @@ body {
 
 .toast-close {
   flex-shrink: 0;
-  margin-top: -3px;
+  margin-top: 0;
   color: var(--color-text-3) !important;
 }
 
 .toast-close:hover {
   color: var(--color-text-1) !important;
   background: var(--color-fill-2) !important;
+}
+
+.arco-message.app-toast {
+  border-radius: 16px;
 }
 
 .fade-in {

@@ -276,7 +276,7 @@ function showToast(kind: ToastKind, message: string) {
   let dismiss: (() => void) | undefined;
   const close = () => dismiss?.();
   const content = (
-    <div className="toast-content">
+    <span className="toast-content">
       <span className="toast-message">{message}</span>
       <Button
         className="toast-close"
@@ -286,13 +286,14 @@ function showToast(kind: ToastKind, message: string) {
         aria-label="关闭通知"
         onClick={close}
       />
-    </div>
+    </span>
   );
   const config = {
     content,
     duration: 5000,
     closable: false,
-    showIcon: true
+    showIcon: true,
+    className: 'app-toast'
   };
 
   const handle = (() => {
