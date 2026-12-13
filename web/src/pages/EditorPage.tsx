@@ -93,7 +93,15 @@ export default function EditorPage({ state, setPage }: Props) {
   const captureScreenshot = async () => {
     setBusy(true);
     try {
-      await run('screenshot.capture');
+      const ok = await run<boolean>('screenshot.capture');
+      if (!ok) return;
+
+      const data = await invoke<Shot & { version: number }>('screenshot.get');
+      if (data?.url) {
+        setShot({ url: data.url, width: data.width, height: data.height });
+      }
+    } catch {
+      // The bridge reports capture errors through the toast channel.
     } finally {
       setBusy(false);
     }

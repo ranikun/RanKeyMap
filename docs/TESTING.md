@@ -2,7 +2,7 @@
 
 测试日期：2026-12-12（本仓库自动化/维护者记录）；2026-12-13 用户实机验收  
 测试机器：Windows 11 build 26300，x64  
-应用：RanKeyMap 2.1.0（.NET 8 + WebView2 + React/Arco，自包含）  
+应用：RanKeyMap 2.1.1（.NET 8 + WebView2 + React/Arco，自包含）  
 Android：Google APIs x86_64 模拟器，Android 14（API 34），1080×2400  
 ADB：37.0.3（platform-tools），协议 41
 
@@ -417,6 +417,7 @@ digits=[9]
 11. 图标：窗口/托盘使用 `app.ico`（600×600 宠物图多尺寸）；EXE 文件图标使用 `exe.ico`（精灵图居中透明方图）；侧栏、启动层、托盘菜单品牌图使用精灵图标。
 12. 断开确认：实体 USB/模拟器点击“断开”打开 Arco Modal，标题/说明/“重启 ADB”按钮均为 React/Arco；无线设备直接执行 `adb disconnect`。截图：[usb-disconnect.png](images/usb-disconnect.png)。
 13. 目录反馈：设置页点击“打开配置目录”后弹出“已打开配置目录。”Toast；日志目录同样处理。
+14. 截图复用回归：启动时清除旧的 `%APPDATA%\ADBKeyMap\shots\screenshot-*.png`；每次成功截图使用 `screenshot-{version}-{ticks}.png` 唯一文件名，并强制覆盖写入；重启后截图文件名与内容均变化，不再使用上次会话的旧图。
 
 未回归：托盘关闭/重开、导入/导出文件选择、扫描局域网 Modal 的真实设备交互、高 DPI 多显示器、真实腾讯游戏。
 
@@ -437,6 +438,7 @@ dotnet run --project .\tools\KeyMapADB.Verify -- \
 # 应用
 .\dist\ADBKeyMap\ADBKeyMap.exe
 ```
+
 
 
 

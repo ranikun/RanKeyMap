@@ -11,8 +11,8 @@
     <RootNamespace>KeyMapADB</RootNamespace>
     <ApplicationIcon>Assets\exe.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.1.0</Version>
-    <FileVersion>2.1.0.0</FileVersion>
+    <Version>2.1.1</Version>
+    <FileVersion>2.1.1.0</FileVersion>
     <AssemblyTitle>RanKeyMap</AssemblyTitle>
     <Product>RanKeyMap</Product>
     <Description>Windows keyboard to Android ADB touch mapping tool</Description>
@@ -45,6 +45,7 @@
   </ItemGroup>
 
 </Project>
+
 
 
 

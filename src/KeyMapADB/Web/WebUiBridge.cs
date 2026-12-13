@@ -30,6 +30,7 @@ public sealed class WebUiBridge : IDisposable
     private readonly MainViewModel _vm;
     private readonly string _screenshotFolder;
     private readonly DispatcherTimer _stateTimer;
+    private string? _screenshotFileName;
     private bool _disposed;
 
     public WebUiBridge(WebView2 webView, MainViewModel viewModel, string screenshotFolder)
@@ -37,12 +38,36 @@ public sealed class WebUiBridge : IDisposable
         _webView = webView;
         _vm = viewModel;
         _screenshotFolder = screenshotFolder;
+        PrepareScreenshotFolder();
         _stateTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(90) };
         _stateTimer.Tick += (_, _) =>
         {
             _stateTimer.Stop();
             SendState();
         };
+    }
+
+    private void PrepareScreenshotFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(_screenshotFolder);
+            foreach (var path in Directory.EnumerateFiles(_screenshotFolder, "screenshot-*.png"))
+            {
+                try
+                {
+                    File.Delete(path);
+                }
+                catch
+                {
+                    // A stale file must never block startup.
+                }
+            }
+        }
+        catch
+        {
+            // The real screenshot write will report a useful error if the folder is unusable.
+        }
     }
 
     /// <summary>Raised when React asks for a native window chrome theme change.</summary>
@@ -397,8 +422,17 @@ public sealed class WebUiBridge : IDisposable
                 return true;
 
             case "screenshot.capture":
+            {
+                var version = _vm.ScreenshotVersion;
                 await _vm.CaptureScreenshotAsync();
+                if (_vm.ScreenshotVersion == version)
+                {
+                    return false;
+                }
+
+                _screenshotFileName = null;
                 return true;
+            }
 
             case "screenshot.get":
                 return BuildScreenshotPayload();
@@ -449,14 +483,15 @@ public sealed class WebUiBridge : IDisposable
             };
         }
 
-        var fileName = $"screenshot-{_vm.ScreenshotVersion}.png";
-        var path = Path.Combine(_screenshotFolder, fileName);
-        if (!File.Exists(path))
+        if (_screenshotFileName is null)
         {
             Directory.CreateDirectory(_screenshotFolder);
-            File.WriteAllBytes(path, bytes);
+            var version = _vm.ScreenshotVersion;
+            _screenshotFileName = $"screenshot-{version}-{DateTime.UtcNow.Ticks}.png";
+            File.WriteAllBytes(Path.Combine(_screenshotFolder, _screenshotFileName), bytes);
         }
 
+        var fileName = _screenshotFileName;
         return new
         {
             available = true,
@@ -644,9 +679,9 @@ public sealed class WebUiBridge : IDisposable
                 info = _vm.ScreenshotInfo,
                 version = _vm.ScreenshotVersion,
                 serial = _vm.ScreenshotSerial,
-                url = _vm.ScreenshotBytes is null
+                url = _vm.ScreenshotBytes is null || _screenshotFileName is null
                     ? null
-                    : $"https://shot.local/screenshot-{_vm.ScreenshotVersion}.png"
+                    : $"https://shot.local/{_screenshotFileName}"
             },
             editor = new
             {
