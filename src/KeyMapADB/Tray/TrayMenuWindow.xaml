@@ -64,10 +64,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Border Width="24" Height="24" CornerRadius="7" Background="{DynamicResource TrayAccent}">
-                    <TextBlock Text="R" Foreground="White" FontSize="12" FontWeight="Bold"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
+                <Image Source="/Assets/brand.png" Width="26" Height="29" Stretch="Uniform" />
                 <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
                     <TextBlock x:Name="HeaderTitle" Text="RanKeyMap" FontSize="12.5" FontWeight="SemiBold"
                                Foreground="{DynamicResource TrayText}" />

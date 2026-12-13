@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Layout, Menu, Message, Spin, Tag, Tooltip } from '@arco-design/web-react';
 import {
+  IconClose,
   IconDesktop,
   IconEdit,
   IconList,
@@ -16,6 +17,7 @@ import MappingsPage from './pages/MappingsPage';
 import EditorPage from './pages/EditorPage';
 import RunPage from './pages/RunPage';
 import SettingsPage from './pages/SettingsPage';
+import brandIcon from './assets/brand-elf.png';
 import './styles/global.css';
 
 const { Sider, Header, Content } = Layout;
@@ -164,7 +166,7 @@ export default function App() {
     <Layout className="app-frame">
       <Sider width={216} className="app-sider" theme={theme}>
         <div className="sider-brand">
-          <div className="brand-mark">R</div>
+          <img className="brand-mark" src={brandIcon} alt="RanKeyMap" />
           <div className="brand-copy">
             <div className="brand-name">RanKeyMap</div>
             <div className="brand-sub">ADB KEY MAPPING</div>
@@ -243,20 +245,43 @@ export default function App() {
 
 function showToast(kind: ToastKind, message: string) {
   if (!message) return;
-  switch (kind) {
-    case 'Success':
-      Message.success(message);
-      break;
-    case 'Warning':
-      Message.warning(message);
-      break;
-    case 'Error':
-      Message.error(message);
-      break;
-    default:
-      Message.info(message);
-      break;
-  }
+
+  let dismiss: (() => void) | undefined;
+  const close = () => dismiss?.();
+  const content = (
+    <div className="toast-content">
+      <span className="toast-message">{message}</span>
+      <Button
+        className="toast-close"
+        type="text"
+        size="mini"
+        icon={<IconClose />}
+        aria-label="关闭通知"
+        onClick={close}
+      />
+    </div>
+  );
+  const config = {
+    content,
+    duration: 5000,
+    closable: false,
+    showIcon: true
+  };
+
+  const handle = (() => {
+    switch (kind) {
+      case 'Success':
+        return Message.success(config);
+      case 'Warning':
+        return Message.warning(config);
+      case 'Error':
+        return Message.error(config);
+      default:
+        return Message.info(config);
+    }
+  })();
+
+  dismiss = () => handle();
 }
 
 

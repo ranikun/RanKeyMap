@@ -74,14 +74,10 @@ body {
   width: 34px;
   height: 34px;
   border-radius: 9px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, rgb(var(--primary-6)), rgb(var(--primary-5)));
-  color: #fff;
-  font-weight: 700;
-  font-size: 15px;
-  letter-spacing: -0.5px;
-  box-shadow: 0 6px 18px rgba(22, 93, 255, 0.28);
+  object-fit: contain;
+  background: transparent;
+  box-shadow: none;
+  flex-shrink: 0;
 }
 
 .brand-copy {
@@ -609,6 +605,31 @@ body {
   font-size: 12px;
   line-height: 1.6;
   color: var(--color-text-3);
+}
+
+.toast-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 460px;
+}
+
+.toast-message {
+  flex: 1;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.toast-close {
+  flex-shrink: 0;
+  margin-top: -3px;
+  color: var(--color-text-3) !important;
+}
+
+.toast-close:hover {
+  color: var(--color-text-1) !important;
+  background: var(--color-fill-2) !important;
 }
 
 .fade-in {

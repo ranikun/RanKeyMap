@@ -149,6 +149,8 @@ WPF 主动推送完整状态快照：
 | ADB/键盘/权限 | 已实现 | ✅ 业务层原样复用 |
 | 托盘 | WinForms ContextMenuStrip | ✅ WPF 原生窗口 + Arco token（系统通知区不能承载 DOM） |
 | 亮/暗主题 | WPF 主题 | ✅ Arco `arco-theme` + CSS 变量 |
+| 品牌图标 | 蓝色 R 方块 | ✅ 新应用图标 + 精灵品牌图（侧栏/启动层/托盘） |
+| Toast | WPF Toast | ✅ Arco Message + 手动关闭按钮 |
 
 ## 7. 已知未完成/未验证
 

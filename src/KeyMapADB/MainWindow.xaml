@@ -14,10 +14,8 @@
 
         <Grid x:Name="LoadingLayer" Background="#0B0F14">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="360">
-                <Border Width="46" Height="46" CornerRadius="12" Background="#165DFF" HorizontalAlignment="Center">
-                    <TextBlock Text="R" Foreground="White" FontSize="22" FontWeight="Bold"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
+                <Image Source="Assets/brand.png" Width="54" Height="60" Stretch="Uniform"
+                       HorizontalAlignment="Center" />
                 <TextBlock Text="RanKeyMap" Foreground="#E8EDF6" FontSize="22" FontWeight="SemiBold"
                            HorizontalAlignment="Center" Margin="0,18,0,0" />
                 <TextBlock Text="正在启动 Arco Design 界面…" Foreground="#8792A6" FontSize="12"
