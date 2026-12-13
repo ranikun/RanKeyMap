@@ -421,6 +421,7 @@ digits=[9]
 15. 退出清理：设置页提供“退出时结束 ADB 服务”开关（默认开启，带 info Tooltip）。从托盘菜单点击“退出 RanKeyMap”后，开启时 `ADBKeyMap.exe` 与 `adb.exe` 均为 0；关闭时应用退出但 adb server 保留。实现为退出时先 `adb kill-server`，再按配置的 adb 路径兜底结束残留 server 进程。
 16. 全局快捷键：设置页录制 `Ctrl+Alt+P`（开始/暂停）和 `Ctrl+Alt+S`（停止）；实际发送两种修饰键顺序均触发。另支持单键（F8）和普通键组合（A+B），支持窗口隐藏时触发；Win 或含 Win 的组合被拒绝。录制快捷键期间全局匹配暂停，避免边改边触发。
 17. 快捷键录制：`A+B` 需要按住 A 再按 B，松开全部按键后提交；`Ctrl+Alt+P` 与 `Alt+Ctrl+P` 规范化保存为同一组合。
+18. 快捷键全局轻提示：独立 WinUI 3 无边框 Window，固定右下角，2 秒自动关闭；`WS_EX_TRANSPARENT | WS_EX_NOACTIVATE` 实测鼠标穿透，触发前后前台窗口句柄不变。快捷键产生的状态反馈不再使用页面内 Arco Toast。
 
 未回归：托盘关闭/重开、导入/导出文件选择、扫描局域网 Modal 的真实设备交互、高 DPI 多显示器、真实腾讯游戏。
 

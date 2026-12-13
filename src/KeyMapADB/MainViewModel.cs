@@ -63,6 +63,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private Brush _toastBrush = Brushes.Transparent;
     private int _triggerCount;
     private int _toastSequence;
+    private bool _suppressInAppToast;
     private int _screenshotVersion;
     private ToastKind _toastKind = ToastKind.Info;
     private string _lastTriggerText = "尚无触发";
@@ -282,6 +283,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public int TriggerCount { get => _triggerCount; private set => SetProperty(ref _triggerCount, value); }
     public int ToastSequence { get => _toastSequence; private set => SetProperty(ref _toastSequence, value); }
     public ToastKind ToastKind => _toastKind;
+    public bool SuppressInAppToast
+    {
+        get => _suppressInAppToast;
+        set => _suppressInAppToast = value;
+    }
     public int ScreenshotVersion { get => _screenshotVersion; private set => SetProperty(ref _screenshotVersion, value); }
     public byte[]? ScreenshotBytes => _screenshotBytes;
     public string? ScreenshotSerial => _screenshotSerial;
@@ -379,7 +385,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         ToastMessage = message;
         _toastKind = kind;
         OnPropertyChanged(nameof(ToastKind));
-        ToastSequence++;
         ToastBrush = (Brush)(Application.Current.TryFindResource(kind switch
         {
             ToastKind.Success => "SuccessBrush",
@@ -387,6 +392,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             ToastKind.Error => "DangerBrush",
             _ => "AccentBrush"
         }) ?? Brushes.Gray);
+
+        if (SuppressInAppToast)
+        {
+            return;
+        }
+
+        ToastSequence++;
         ToastVisible = true;
         _toastTimer.Stop();
         _toastTimer.Start();

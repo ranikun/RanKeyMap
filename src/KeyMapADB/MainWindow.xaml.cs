@@ -185,8 +185,8 @@ public partial class MainWindow : Window
         try
         {
             _hotkeys = new GlobalHotkeyService(
-                () => Dispatcher.BeginInvoke(new Action(() => _ = ViewModel.ToggleListeningAsync())),
-                () => Dispatcher.BeginInvoke(new Action(() => _ = ViewModel.StopListeningAsync())));
+                () => Dispatcher.BeginInvoke(new Action(() => _ = RunHotkeyToggleAsync())),
+                () => Dispatcher.BeginInvoke(new Action(() => _ = RunHotkeyStopAsync())));
             ApplyHotkeys();
         }
         catch (Exception ex)
@@ -206,6 +206,39 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(error))
         {
             ViewModel.ShowToast(error, ToastKind.Warning);
+        }
+    }
+
+    private Task RunHotkeyToggleAsync() =>
+        RunWithGlobalToastAsync(() => ViewModel.ToggleListeningAsync());
+
+    private Task RunHotkeyStopAsync() =>
+        RunWithGlobalToastAsync(() => ViewModel.StopListeningAsync());
+
+    private async Task RunWithGlobalToastAsync(Func<Task> action)
+    {
+        var previousSuppression = ViewModel.SuppressInAppToast;
+        ViewModel.SuppressInAppToast = true;
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            ViewModel.ShowToast("快捷键执行失败：" + ex.Message, ToastKind.Error);
+        }
+        finally
+        {
+            ViewModel.SuppressInAppToast = previousSuppression;
+        }
+
+        var message = string.IsNullOrWhiteSpace(ViewModel.ToastMessage)
+            ? "RanKeyMap 状态已更新"
+            : ViewModel.ToastMessage;
+        if (!GlobalToastService.Show(message, ViewModel.ToastKind))
+        {
+            // Development fallback if the WinUI toast executable is absent.
+            ViewModel.ShowToast(message, ViewModel.ToastKind);
         }
     }
 

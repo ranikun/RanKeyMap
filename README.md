@@ -29,9 +29,12 @@
 
 - WPF 只负责窗口、系统托盘、WebView2 容器和原生能力。
 - React 18 + Arco Design 负责全部页面、弹窗、主题和交互。
+- 全局快捷键反馈使用独立的 WinUI 3 轻提示进程，不占用 WebView2 页面。
 - .NET Core 继续负责 ADB、mDNS、键盘钩子/Raw Input、映射执行、配置和日志。
 - 前后端通过 `WebUiBridge` 的 JSON 命令/状态快照通信；坐标编辑使用设备原始像素。
 - 版本锁定：React 18.3.1、`@arco-design/web-react` 2.66.19、Vite 6.0.7、WebView2 1.0.4370.26。
+- WinUI 3 轻提示：Microsoft.WindowsAppSDK 1.8.260921001，自包含发布。
+- 托盘与 WinUI 轻提示都使用 Arco 视觉 token。
 
 详细设计、协议和组件规范：
 
@@ -59,6 +62,7 @@
 | 后台运行/托盘 | ✅ 实现；托盘菜单已验证 | 关闭窗口隐藏到托盘；隐藏状态下按键仍触发；实际右击托盘图标显示 Arco token 风格菜单 |
 | 退出清理 | ✅ 已实现 | 设置页可开关“退出时结束 ADB 服务”，默认开启；开启时退出执行 `adb kill-server` |
 | 全局快捷键 | ✅ 已实现 | 支持单键、普通键组合（如 A+B）及 Ctrl/Alt/Shift 组合；顺序无关，不支持 Win；录制时暂停触发 |
+| 快捷键轻提示 | ✅ 已实现 | 快捷键触发时启动独立 WinUI 3 无边框 Toast，右下角、置顶、2 秒关闭、鼠标穿透、不抢焦点 |
 | Arco 主题 | ✅ 自动 + 手动 | 默认跟随 Windows 应用主题并实时切换；设置可选“跟随系统 / 深色 / 浅色”，重启保留选择 |
 | 长时间/连续触发 | ✅ 用户验收 | 用户完成长时间运行与快速连续触发压力测试；仓库无时长、次数原始日志 |
 | 操作日志 | ✅ 已实现 | 界面日志 + 按天文件日志，含 ADB 命令与耗时 |
@@ -265,6 +269,7 @@ WPF MainWindow (native window / tray)
 
 ```text
 src/KeyMapADB/             WPF 宿主、WebView2、WebUiBridge、托盘
+src/KeyMapADB.Toast/       WinUI 3 全局轻提示窗口
 src/KeyMapADB.Core/        与 UI 无关的核心逻辑
 web/                       React 18 + Arco Design 前端
 tests/KeyMapADB.Core.Tests 单元测试
