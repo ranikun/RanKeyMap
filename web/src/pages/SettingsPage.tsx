@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   Alert,
   Button,
@@ -21,6 +21,7 @@ import {
   IconSettings
 } from '@arco-design/web-react/icon';
 import type { AppState } from '../api/types';
+import { invoke } from '../api/bridge';
 import { run } from '../utils/run';
 
 interface Props {
@@ -48,33 +49,80 @@ const keyNames: Record<string, string> = {
   ArrowRight: 'Right'
 };
 
-function formatHotkey(event: KeyboardEvent<HTMLInputElement>): string | null {
+function keyFromEvent(event: KeyboardEvent<HTMLInputElement>): string | null {
   const code = event.code;
-  let key: string | null = null;
 
   if (/^Key[A-Z]$/.test(code)) {
-    key = code.slice(3);
-  } else if (/^Digit[0-9]$/.test(code)) {
-    key = code.slice(5);
-  } else if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) {
-    key = code;
-  } else if (keyNames[code]) {
-    key = keyNames[code];
+    return code.slice(3);
   }
-
-  if (!key) return null;
-
-  const modifiers: string[] = [];
-  if (event.ctrlKey) modifiers.push('Ctrl');
-  if (event.altKey) modifiers.push('Alt');
-  if (event.shiftKey) modifiers.push('Shift');
-
-  return [...modifiers, key].join('+');
+  if (/^Digit[0-9]$/.test(code)) {
+    return code.slice(5);
+  }
+  if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) {
+    return code;
+  }
+  return keyNames[code] ?? null;
 }
 
-function HotkeyRecorder({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function HotkeyRecorder({
+  value,
+  onChange
+}: {
+  value: string;
+  onChange: (value: string) => Promise<unknown> | void;
+}) {
   const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState('');
+  const pressed = useRef<Set<string>>(new Set());
+  const recorded = useRef<Set<string>>(new Set());
+  const modifiers = useRef<Set<string>>(new Set());
+
+  const reset = () => {
+    pressed.current.clear();
+    recorded.current.clear();
+    modifiers.current.clear();
+  };
+
+  const suspend = () => {
+    void invoke('hotkeys.suspend').catch(() => undefined);
+  };
+
+  const resume = () => {
+    void invoke('hotkeys.resume').catch(() => undefined);
+  };
+
+  const begin = () => {
+    reset();
+    setCapturing(true);
+    setError('');
+    suspend();
+  };
+
+  const cancel = () => {
+    reset();
+    setCapturing(false);
+    setError('');
+    resume();
+  };
+
+  const commit = async () => {
+    const orderedModifiers = ['Ctrl', 'Alt', 'Shift'].filter((item) => modifiers.current.has(item));
+    const orderedKeys = [...recorded.current].sort();
+    if (orderedKeys.length === 0) {
+      return;
+    }
+
+    const formatted = [...orderedModifiers, ...orderedKeys].join('+');
+    setCapturing(false);
+    setError('');
+    reset();
+    try {
+      await onChange(formatted);
+    } finally {
+      resume();
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+  };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (!capturing) return;
@@ -82,13 +130,8 @@ function HotkeyRecorder({ value, onChange }: { value: string; onChange: (value: 
     event.preventDefault();
     event.stopPropagation();
 
-    if (event.key === 'Escape') {
-      setCapturing(false);
-      setError('');
-      return;
-    }
-
-    if (['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) {
+    if (event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+      cancel();
       return;
     }
 
@@ -97,37 +140,73 @@ function HotkeyRecorder({ value, onChange }: { value: string; onChange: (value: 
       return;
     }
 
-    const formatted = formatHotkey(event);
-    if (!formatted) {
+    if (event.key === 'Control') {
+      modifiers.current.add('Ctrl');
+      return;
+    }
+    if (event.key === 'Alt') {
+      modifiers.current.add('Alt');
+      return;
+    }
+    if (event.key === 'Shift') {
+      modifiers.current.add('Shift');
+      return;
+    }
+    if (event.key === 'Meta') {
+      setError('快捷键不能包含 Win 键');
+      return;
+    }
+
+    const key = keyFromEvent(event);
+    if (!key) {
       setError('不支持此按键');
       return;
     }
 
     setError('');
-    setCapturing(false);
-    onChange(formatted);
+    recorded.current.add(key);
+    pressed.current.add(key);
+  };
+
+  const handleKeyUp = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (!capturing) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) {
+      return;
+    }
+
+    const key = keyFromEvent(event);
+    if (!key) return;
+
+    pressed.current.delete(key);
+    if (pressed.current.size === 0 && recorded.current.size > 0) {
+      void commit();
+    }
   };
 
   return (
     <div className="hotkey-recorder">
       <Input
         readOnly
-        value={capturing ? '请按下组合键…' : value}
-        placeholder="点击后按组合键"
-        onFocus={() => {
-          setCapturing(true);
-          setError('');
-        }}
-        onBlur={() => setCapturing(false)}
+        value={capturing ? '请按下单键或组合键…' : value}
+        placeholder="点击后按单键或组合键"
+        onFocus={begin}
+        onBlur={cancel}
         onKeyDown={handleKeyDown}
+        onKeyUp={handleKeyUp}
         style={{ width: 230 }}
       />
       <Button
         size="small"
         onClick={() => {
+          reset();
           setCapturing(false);
           setError('');
           onChange('');
+          resume();
         }}
       >
         清除
@@ -339,7 +418,7 @@ export default function SettingsPage({ state, themeMode, systemTheme, setThemeMo
               <div className="form-row-copy">
                 <div className="form-row-title">开始 / 暂停监听</div>
                 <div className="form-row-desc">
-                  点击输入框后按下单键或组合键；支持 Ctrl / Alt / Shift 组合，不支持 Win 键，修饰键顺序不影响识别。
+                  点击输入框后按下单键或组合键；支持普通键组合（如 A+B）及 Ctrl / Alt / Shift 组合，不支持 Win 键，顺序不影响识别。
                 </div>
               </div>
               <HotkeyRecorder
@@ -358,7 +437,7 @@ export default function SettingsPage({ state, themeMode, systemTheme, setThemeMo
               />
             </div>
             <div className="form-hint">
-              支持单键（如 F8）或 Ctrl/Alt/Shift + 主键；Win 键及包含 Win 的组合不可用。系统或其他程序占用的快捷键会注册失败并提示。
+              支持单键（F8）或普通键组合（A+B），也可叠加 Ctrl/Alt/Shift；Win 键及包含 Win 的组合不可用。录制期间会临时停用全局快捷键。
             </div>
           </section>
 

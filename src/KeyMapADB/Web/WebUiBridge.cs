@@ -76,6 +76,9 @@ public sealed class WebUiBridge : IDisposable
     /// <summary>Raised after the two global hotkey strings change.</summary>
     public event Action? HotkeysChanged;
 
+    /// <summary>Raised while the settings recorder is capturing a combination.</summary>
+    public event Action<bool>? HotkeysSuspended;
+
     public void Attach()
     {
         if (_webView.CoreWebView2 is null)
@@ -567,6 +570,12 @@ public sealed class WebUiBridge : IDisposable
             case "hotkeyStop":
                 _vm.Settings.HotkeyStop = value.GetString() ?? string.Empty;
                 HotkeysChanged?.Invoke();
+                break;
+            case "hotkeys.suspend":
+                HotkeysSuspended?.Invoke(true);
+                break;
+            case "hotkeys.resume":
+                HotkeysSuspended?.Invoke(false);
                 break;
             case "minTriggerIntervalMs":
                 _vm.Settings.MinTriggerIntervalMs = Math.Clamp(value.GetInt32(), 0, 60_000);

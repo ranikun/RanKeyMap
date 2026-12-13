@@ -1,118 +1,211 @@
 using System.Runtime.InteropServices;
 using System.Windows.Input;
-using System.Windows.Interop;
 
 namespace KeyMapADB.Services;
 
 /// <summary>
-/// Registers two optional, order-independent modifier+key global shortcuts.
-/// RegisterHotKey is used so they work while the window is hidden in the tray.
+/// Global, order-independent keyboard shortcut matcher.
+/// A low-level keyboard hook is used because RegisterHotKey cannot express
+/// combinations of two ordinary keys (for example A+B).
 /// </summary>
 public sealed class GlobalHotkeyService : IDisposable
 {
-    private const int ToggleId = 0x5241;
-    private const int StopId = 0x5242;
-    private const int WM_HOTKEY = 0x0312;
-    private const uint ModAlt = 0x0001;
-    private const uint ModControl = 0x0002;
-    private const uint ModShift = 0x0004;
-    private const uint ModNoRepeat = 0x4000;
+    private const int WH_KEYBOARD_LL = 13;
+    private const int WM_KEYDOWN = 0x0100;
+    private const int WM_KEYUP = 0x0101;
+    private const int WM_SYSKEYDOWN = 0x0104;
+    private const int WM_SYSKEYUP = 0x0105;
+    private const uint VkShift = 0x10;
+    private const uint VkControl = 0x11;
+    private const uint VkMenu = 0x12;
 
-    private readonly HwndSource _source;
     private readonly Action _toggle;
     private readonly Action _stop;
-    private bool _toggleRegistered;
-    private bool _stopRegistered;
+    private readonly LowLevelKeyboardProc _hookProc;
+    private readonly HashSet<uint> _pressed = new();
+    private IntPtr _hook;
+    private HotkeySpec? _toggleSpec;
+    private HotkeySpec? _stopSpec;
+    private bool _triggered;
+    private bool _suspended;
     private bool _disposed;
 
-    public GlobalHotkeyService(IntPtr hwnd, Action toggle, Action stop)
+    public GlobalHotkeyService(Action toggle, Action stop)
     {
-        _source = HwndSource.FromHwnd(hwnd)
-            ?? throw new InvalidOperationException("无法创建快捷键消息窗口。");
         _toggle = toggle;
         _stop = stop;
-        _source.AddHook(WndProc);
+        _hookProc = HookCallback;
+        _hook = SetWindowsHookEx(WH_KEYBOARD_LL, _hookProc, GetModuleHandle(null), 0);
+        if (_hook == IntPtr.Zero)
+        {
+            throw new InvalidOperationException("无法安装全局快捷键键盘钩子。");
+        }
     }
 
-    /// <summary>Returns a user-facing error message, or null when all requested keys registered.</summary>
+    /// <summary>
+    /// Applies two shortcut strings. Returns a user-facing error, or null.
+    /// While the settings recorder is active the shortcuts are parsed but not
+    /// evaluated until <see cref="SetSuspended"/> is turned off.
+    /// </summary>
     public string? Apply(string toggleText, string stopText)
     {
-        UnregisterAll();
-
         var errors = new List<string>();
-        var toggle = toggleText?.Trim() ?? string.Empty;
-        var stop = stopText?.Trim() ?? string.Empty;
+        HotkeySpec? toggle = null;
+        HotkeySpec? stop = null;
 
-        if (toggle.Length > 0 &&
-            stop.Length > 0 &&
-            string.Equals(toggle, stop, StringComparison.OrdinalIgnoreCase))
-        {
-            return "开始/暂停监听与停止监听不能使用同一个快捷键。";
-        }
+        var toggleValue = toggleText?.Trim() ?? string.Empty;
+        var stopValue = stopText?.Trim() ?? string.Empty;
 
-        if (toggle.Length > 0)
+        if (toggleValue.Length > 0)
         {
-            if (!TryParse(toggle, out var modifiers, out var virtualKey, out var error))
+            if (TryParse(toggleValue, out var parsed, out var error))
+            {
+                toggle = parsed;
+            }
+            else
             {
                 errors.Add($"开始/暂停监听：{error}");
             }
-            else if (!RegisterHotKey(_source.Handle, ToggleId, modifiers | ModNoRepeat, virtualKey))
-            {
-                errors.Add($"开始/暂停监听 {toggle} 注册失败，可能已被其他程序占用。");
-            }
-            else
-            {
-                _toggleRegistered = true;
-            }
         }
 
-        if (stop.Length > 0)
+        if (stopValue.Length > 0)
         {
-            if (!TryParse(stop, out var modifiers, out var virtualKey, out var error))
+            if (TryParse(stopValue, out var parsed, out var error))
+            {
+                stop = parsed;
+            }
+            else
             {
                 errors.Add($"停止监听：{error}");
             }
-            else if (!RegisterHotKey(_source.Handle, StopId, modifiers | ModNoRepeat, virtualKey))
-            {
-                errors.Add($"停止监听 {stop} 注册失败，可能已被其他程序占用。");
-            }
-            else
-            {
-                _stopRegistered = true;
-            }
         }
 
+        if (toggle is not null && stop is not null && toggle.Overlaps(stop))
+        {
+            errors.Add("开始/暂停监听与停止监听不能使用相同或互相包含的快捷键。");
+            toggle = null;
+            stop = null;
+        }
+
+        _toggleSpec = toggle;
+        _stopSpec = stop;
+        ResetPressedState();
         return errors.Count == 0 ? null : string.Join("；", errors);
     }
 
-    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    public void SetSuspended(bool suspended)
     {
-        if (msg != WM_HOTKEY)
-        {
-            return IntPtr.Zero;
-        }
-
-        var id = wParam.ToInt32();
-        if (id == ToggleId)
-        {
-            handled = true;
-            _toggle();
-        }
-        else if (id == StopId)
-        {
-            handled = true;
-            _stop();
-        }
-
-        return IntPtr.Zero;
+        _suspended = suspended;
+        ResetPressedState();
     }
 
-    private static bool TryParse(string text, out uint modifiers, out uint virtualKey, out string error)
+    private void ResetPressedState()
     {
-        modifiers = 0;
-        virtualKey = 0;
+        _pressed.Clear();
+        _triggered = false;
+    }
+
+    private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (nCode >= 0 && !_suspended)
+        {
+            var message = wParam.ToInt32();
+            if (message is WM_KEYDOWN or WM_SYSKEYDOWN or WM_KEYUP or WM_SYSKEYUP)
+            {
+                var info = Marshal.PtrToStructure<KbdLlHookStruct>(lParam);
+                var key = Normalize(info.VkCode);
+                if (message is WM_KEYDOWN or WM_SYSKEYDOWN)
+                {
+                    OnKeyDown(key);
+                }
+                else
+                {
+                    OnKeyUp(key);
+                }
+            }
+        }
+
+        return CallNextHookEx(_hook, nCode, wParam, lParam);
+    }
+
+    private void OnKeyDown(uint key)
+    {
+        if (!_pressed.Add(key) || _triggered)
+        {
+            return;
+        }
+
+        var match = FindMatch();
+        if (match is null)
+        {
+            return;
+        }
+
+        _triggered = true;
+        if (match.Value == HotkeyAction.Toggle)
+        {
+            _toggle();
+        }
+        else
+        {
+            _stop();
+        }
+    }
+
+    private void OnKeyUp(uint key)
+    {
+        _pressed.Remove(key);
+        if (_triggered &&
+            ((_toggleSpec?.Contains(key) ?? false) || (_stopSpec?.Contains(key) ?? false)))
+        {
+            _triggered = false;
+        }
+    }
+
+    private HotkeyAction? FindMatch()
+    {
+        var toggle = _toggleSpec is not null && _toggleSpec.IsPressed(_pressed);
+        var stop = _stopSpec is not null && _stopSpec.IsPressed(_pressed);
+
+        if (toggle && stop)
+        {
+            // Prefer the more specific shortcut if configuration validation
+            // ever lets two overlapping shortcuts through.
+            return _stopSpec!.Keys.Count > _toggleSpec!.Keys.Count
+                ? HotkeyAction.Stop
+                : HotkeyAction.Toggle;
+        }
+
+        if (toggle)
+        {
+            return HotkeyAction.Toggle;
+        }
+
+        if (stop)
+        {
+            return HotkeyAction.Stop;
+        }
+
+        return null;
+    }
+
+    private static uint Normalize(uint key)
+    {
+        return key switch
+        {
+            0xA0 or 0xA1 => VkShift,
+            0xA2 or 0xA3 => VkControl,
+            0xA4 or 0xA5 => VkMenu,
+            _ => key
+        };
+    }
+
+    private static bool TryParse(string text, out HotkeySpec? spec, out string error)
+    {
+        spec = null;
         error = string.Empty;
 
+        var keys = new HashSet<uint>();
         var parts = text.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (parts.Length == 0)
         {
@@ -120,20 +213,19 @@ public sealed class GlobalHotkeyService : IDisposable
             return false;
         }
 
-        string? keyToken = null;
         foreach (var raw in parts)
         {
             switch (raw.ToLowerInvariant())
             {
                 case "ctrl":
                 case "control":
-                    modifiers |= ModControl;
+                    keys.Add(VkControl);
                     break;
                 case "alt":
-                    modifiers |= ModAlt;
+                    keys.Add(VkMenu);
                     break;
                 case "shift":
-                    modifiers |= ModShift;
+                    keys.Add(VkShift);
                     break;
                 case "win":
                 case "windows":
@@ -141,112 +233,97 @@ public sealed class GlobalHotkeyService : IDisposable
                     error = "快捷键不能包含 Win 键。";
                     return false;
                 default:
-                    if (keyToken is not null)
+                    if (!TryParseKey(raw, out var key))
                     {
-                        error = "只支持一个非修饰键。";
+                        error = $"不支持的按键：{raw}。";
                         return false;
                     }
 
-                    keyToken = raw;
+                    keys.Add(key);
                     break;
             }
         }
 
-        if (string.IsNullOrWhiteSpace(keyToken))
+        if (keys.Count == 0)
         {
-            error = "缺少主按键。";
+            error = "快捷键为空。";
             return false;
         }
 
-        if (!TryParseKey(keyToken, out var key))
+        if (!keys.Any(key => key is not (VkShift or VkControl or VkMenu)))
         {
-            error = $"不支持的按键：{keyToken}。";
+            error = "请至少包含一个普通按键。";
             return false;
         }
 
-        virtualKey = (uint)KeyInterop.VirtualKeyFromKey(key);
-        if (virtualKey == 0)
-        {
-            error = $"无法转换为 Windows 虚拟键：{keyToken}。";
-            return false;
-        }
-
+        spec = new HotkeySpec(keys);
         return true;
     }
 
-    private static bool TryParseKey(string text, out Key key)
+    private static bool TryParseKey(string text, out uint virtualKey)
     {
-        key = Key.None;
+        virtualKey = 0;
         var token = text.Trim();
         if (token.Length == 1)
         {
             var c = char.ToUpperInvariant(token[0]);
-            if (c is >= 'A' and <= 'Z')
+            if (c is >= 'A' and <= 'Z' && Enum.TryParse<Key>(c.ToString(), out var letter))
             {
-                return Enum.TryParse(c.ToString(), out key);
+                virtualKey = (uint)KeyInterop.VirtualKeyFromKey(letter);
+                return true;
             }
 
-            if (c is >= '0' and <= '9')
+            if (c is >= '0' and <= '9' && Enum.TryParse<Key>("D" + c, out var digit))
             {
-                return Enum.TryParse("D" + c, out key);
+                virtualKey = (uint)KeyInterop.VirtualKeyFromKey(digit);
+                return true;
             }
         }
 
         if (token.StartsWith('F') &&
             int.TryParse(token[1..], out var fn) &&
-            fn is >= 1 and <= 24)
+            fn is >= 1 and <= 24 &&
+            Enum.TryParse<Key>("F" + fn, out var function))
         {
-            return Enum.TryParse("F" + fn, out key);
+            virtualKey = (uint)KeyInterop.VirtualKeyFromKey(function);
+            return true;
         }
 
-        return token.ToLowerInvariant() switch
+        var named = token.ToLowerInvariant() switch
         {
-            "space" => Set(Key.Space, out key),
-            "enter" or "return" => Set(Key.Return, out key),
-            "tab" => Set(Key.Tab, out key),
-            "esc" or "escape" => Set(Key.Escape, out key),
-            "backspace" or "back" => Set(Key.Back, out key),
-            "delete" or "del" => Set(Key.Delete, out key),
-            "insert" or "ins" => Set(Key.Insert, out key),
-            "home" => Set(Key.Home, out key),
-            "end" => Set(Key.End, out key),
-            "pageup" or "pgup" => Set(Key.PageUp, out key),
-            "pagedown" or "pgdn" => Set(Key.PageDown, out key),
-            "up" or "arrowup" => Set(Key.Up, out key),
-            "down" or "arrowdown" => Set(Key.Down, out key),
-            "left" or "arrowleft" => Set(Key.Left, out key),
-            "right" or "arrowright" => Set(Key.Right, out key),
-            "minus" or "-" => Set(Key.OemMinus, out key),
-            "plus" or "=" => Set(Key.OemPlus, out key),
-            "comma" or "," => Set(Key.OemComma, out key),
-            "period" or "." => Set(Key.OemPeriod, out key),
-            "slash" or "/" => Set(Key.OemQuestion, out key),
-            "semicolon" or ";" => Set(Key.OemSemicolon, out key),
-            "quote" or "'" => Set(Key.OemQuotes, out key),
-            "backslash" or "\\" => Set(Key.OemBackslash, out key),
-            _ => false
+            "space" => Key.Space,
+            "enter" or "return" => Key.Return,
+            "tab" => Key.Tab,
+            "esc" or "escape" => Key.Escape,
+            "backspace" or "back" => Key.Back,
+            "delete" or "del" => Key.Delete,
+            "insert" or "ins" => Key.Insert,
+            "home" => Key.Home,
+            "end" => Key.End,
+            "pageup" or "pgup" => Key.PageUp,
+            "pagedown" or "pgdn" => Key.PageDown,
+            "up" or "arrowup" => Key.Up,
+            "down" or "arrowdown" => Key.Down,
+            "left" or "arrowleft" => Key.Left,
+            "right" or "arrowright" => Key.Right,
+            "minus" or "-" => Key.OemMinus,
+            "plus" or "=" => Key.OemPlus,
+            "comma" or "," => Key.OemComma,
+            "period" or "." => Key.OemPeriod,
+            "slash" or "/" => Key.OemQuestion,
+            "semicolon" or ";" => Key.OemSemicolon,
+            "quote" or "'" => Key.OemQuotes,
+            "backslash" or "\\" => Key.OemBackslash,
+            _ => Key.None
         };
-    }
 
-    private static bool Set(Key value, out Key key)
-    {
-        key = value;
-        return true;
-    }
-
-    private void UnregisterAll()
-    {
-        if (_toggleRegistered)
+        if (named == Key.None)
         {
-            UnregisterHotKey(_source.Handle, ToggleId);
-            _toggleRegistered = false;
+            return false;
         }
 
-        if (_stopRegistered)
-        {
-            UnregisterHotKey(_source.Handle, StopId);
-            _stopRegistered = false;
-        }
+        virtualKey = (uint)KeyInterop.VirtualKeyFromKey(named);
+        return virtualKey != 0;
     }
 
     public void Dispose()
@@ -257,13 +334,57 @@ public sealed class GlobalHotkeyService : IDisposable
         }
 
         _disposed = true;
-        UnregisterAll();
-        _source.RemoveHook(WndProc);
+        if (_hook != IntPtr.Zero)
+        {
+            UnhookWindowsHookEx(_hook);
+            _hook = IntPtr.Zero;
+        }
     }
 
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+    private enum HotkeyAction
+    {
+        Toggle,
+        Stop
+    }
+
+    private sealed class HotkeySpec
+    {
+        public HotkeySpec(HashSet<uint> keys)
+        {
+            Keys = keys;
+        }
+
+        public HashSet<uint> Keys { get; }
+
+        public bool Contains(uint key) => Keys.Contains(key);
+
+        public bool IsPressed(HashSet<uint> pressed) => Keys.All(pressed.Contains);
+
+        public bool Overlaps(HotkeySpec other) =>
+            Keys.IsSubsetOf(other.Keys) || other.Keys.IsSubsetOf(Keys);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KbdLlHookStruct
+    {
+        public uint VkCode;
+        public uint ScanCode;
+        public uint Flags;
+        public uint Time;
+        public UIntPtr ExtraInfo;
+    }
+
+    private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+    private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelKeyboardProc lpfn, IntPtr hMod, uint dwThreadId);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Auto)]
+    private static extern IntPtr GetModuleHandle(string? lpModuleName);
 }

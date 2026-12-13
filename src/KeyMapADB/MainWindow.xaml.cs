@@ -94,6 +94,7 @@ public partial class MainWindow : Window
             _bridge = new WebUiBridge(WebView, ViewModel, screenshotFolder);
             _bridge.ThemeChanged += ApplyWindowTheme;
             _bridge.HotkeysChanged += ApplyHotkeys;
+            _bridge.HotkeysSuspended += suspended => _hotkeys?.SetSuspended(suspended);
             _bridge.Attach();
 
             core.SetVirtualHostNameToFolderMapping(
@@ -184,7 +185,6 @@ public partial class MainWindow : Window
         try
         {
             _hotkeys = new GlobalHotkeyService(
-                new WindowInteropHelper(this).Handle,
                 () => Dispatcher.BeginInvoke(new Action(() => _ = ViewModel.ToggleListeningAsync())),
                 () => Dispatcher.BeginInvoke(new Action(() => _ = ViewModel.StopListeningAsync())));
             ApplyHotkeys();
