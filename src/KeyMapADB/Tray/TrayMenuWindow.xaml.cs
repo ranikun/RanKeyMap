@@ -16,6 +16,7 @@ public partial class TrayMenuWindow : Window
     private readonly Action _pause;
     private readonly Action _stop;
     private readonly Action _exit;
+    private bool _closing;
 
     public TrayMenuWindow(
         RunnerState state,
@@ -127,31 +128,31 @@ public partial class TrayMenuWindow : Window
 
     private void OnOpenClick(object sender, RoutedEventArgs e)
     {
-        Close();
+        CloseMenu();
         _open();
     }
 
     private void OnStartClick(object sender, RoutedEventArgs e)
     {
-        Close();
+        CloseMenu();
         _start();
     }
 
     private void OnPauseClick(object sender, RoutedEventArgs e)
     {
-        Close();
+        CloseMenu();
         _pause();
     }
 
     private void OnStopClick(object sender, RoutedEventArgs e)
     {
-        Close();
+        CloseMenu();
         _stop();
     }
 
     private void OnExitClick(object sender, RoutedEventArgs e)
     {
-        Close();
+        CloseMenu();
         _exit();
     }
 
@@ -159,12 +160,30 @@ public partial class TrayMenuWindow : Window
     {
         if (e.Key == Key.Escape)
         {
-            Close();
+            CloseMenu();
         }
     }
 
     private void OnDeactivated(object? sender, EventArgs e)
     {
-        Close();
+        CloseMenu();
+    }
+
+    private void CloseMenu()
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        _closing = true;
+        try
+        {
+            Close();
+        }
+        catch (InvalidOperationException)
+        {
+            // WPF can deactivate the menu while it is already closing.
+        }
     }
 }

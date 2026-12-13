@@ -234,6 +234,7 @@ WPF MainWindow (native window / tray)
 - 窗口最小化、关闭到托盘后按键仍然触发
 - Arco UI：设备页、映射表、坐标截图点击、按键捕获、保存映射、运行页触发
 - Arco 主题：深色/浅色切换，侧栏与内容同步
+- 托盘菜单：实际右击打开；从托盘开始/停止监听成功，无 `Close while Window is closing` 异常
 - 18 个 Core 单元测试 + 3 个前端坐标换算测试通过
 - 生产构建启动验证：`dist\ADBKeyMap\ADBKeyMap.exe` 从 `web/index.html` 加载 React UI
 

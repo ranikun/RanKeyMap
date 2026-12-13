@@ -411,7 +411,7 @@ digits=[9]
 5. 运行页：开始监听 → 按 F6 → `映射 5 完成，用时 186 ms`，日志/触发计数同步。
 6. 主题：设置页切换深/浅色，Arco 内容、侧栏、原生标题栏颜色同步；截图见 `docs/images/app-settings.png`。
 7. 无线连接 Modal：字段、首次配对开关、配对码输入正常渲染。
-8. 托盘：已移除 WinForms `ContextMenuStrip`，改为 Arco token 风格的 WPF 原生托盘菜单（系统通知区不能承载 DOM，因此这是 shell 级适配）；实际右击托盘图标已验证，深色截图见 `docs/images/tray-menu.png`，浅色记录见 `docs/evidence/tray-menu-light.png`。深/浅主题均使用对应 Arco 颜色变量。
+8. 托盘：已移除 WinForms `ContextMenuStrip`，改为 Arco token 风格的 WPF 原生托盘菜单（系统通知区不能承载 DOM，因此这是 shell 级适配）；实际右击托盘图标已验证，深色截图见 `docs/images/tray-menu.png`，浅色记录见 `docs/evidence/tray-menu-light.png`。实际点击“开始监听”“停止监听”均成功，且不再出现 `Close while Window is closing` 异常。根因是菜单按钮已调用 `Close()` 后，`Deactivated` 又触发一次关闭；现在用 `_closing` 守卫并捕获关闭期间的 `InvalidOperationException`。
 9. 跨页导航与 `mapping.ensureEditor`：直接点“坐标编辑”会生成新的空映射草稿，不再出现空表单。
 
 未回归：托盘关闭/重开、导入/导出文件选择、扫描局域网 Modal 的真实设备交互、高 DPI 多显示器、真实腾讯游戏。
