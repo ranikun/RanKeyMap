@@ -23,11 +23,12 @@ import { run } from '../utils/run';
 
 interface Props {
   state: AppState;
-  theme: 'dark' | 'light';
-  setTheme: (theme: 'dark' | 'light') => void;
+  themeMode: 'system' | 'dark' | 'light';
+  systemTheme: 'dark' | 'light';
+  setThemeMode: (mode: 'system' | 'dark' | 'light') => void;
 }
 
-export default function SettingsPage({ state, theme, setTheme }: Props) {
+export default function SettingsPage({ state, themeMode, systemTheme, setThemeMode }: Props) {
   const [adbPath, setAdbPath] = useState(state.settings.adbPath);
   const [interval, setIntervalValue] = useState(String(state.settings.minTriggerIntervalMs));
 
@@ -171,13 +172,17 @@ export default function SettingsPage({ state, theme, setTheme }: Props) {
             <div className="form-row" style={{ marginTop: 8 }}>
               <div className="form-row-copy">
                 <div className="form-row-title">主题</div>
-                <div className="form-row-desc">切换会立即应用到 Arco 组件。</div>
+                <div className="form-row-desc">
+                  跟随系统会随 Windows 亮/暗模式自动切换；当前系统为
+                  {systemTheme === 'dark' ? '深色' : '浅色'}。
+                </div>
               </div>
               <Radio.Group
                 type="button"
-                value={theme}
-                onChange={(value) => setTheme(value as 'dark' | 'light')}
+                value={themeMode}
+                onChange={(value) => setThemeMode(value as 'system' | 'dark' | 'light')}
                 options={[
+                  { label: '跟随系统', value: 'system' },
                   { label: '深色', value: 'dark' },
                   { label: '浅色', value: 'light' }
                 ]}

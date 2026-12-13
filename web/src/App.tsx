@@ -40,6 +40,15 @@ const navItems = [
   { key: 'settings', icon: <IconSettings />, label: '设置' }
 ];
 
+type ThemeMode = 'system' | 'dark' | 'light';
+type EffectiveTheme = 'dark' | 'light';
+const systemThemeQuery = '(prefers-color-scheme: dark)';
+
+function readThemeMode(): ThemeMode {
+  const saved = localStorage.getItem('rankeymap.themeMode');
+  return saved === 'dark' || saved === 'light' || saved === 'system' ? saved : 'system';
+}
+
 export default function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [error, setError] = useState('');
@@ -47,11 +56,21 @@ export default function App() {
     const saved = localStorage.getItem('rankeymap.page');
     return (saved as PageKey) || 'device';
   });
-  const [theme, setThemeState] = useState<'dark' | 'light'>(() =>
-    localStorage.getItem('rankeymap.theme') === 'light' ? 'light' : 'dark'
+  const [themeMode, setThemeMode] = useState<ThemeMode>(readThemeMode);
+  const [systemTheme, setSystemTheme] = useState<EffectiveTheme>(() =>
+    window.matchMedia(systemThemeQuery).matches ? 'dark' : 'light'
   );
+  const theme: EffectiveTheme = themeMode === 'system' ? systemTheme : themeMode;
   const lastToast = useRef(0);
   const lastPageSync = useRef('');
+
+  useEffect(() => {
+    const media = window.matchMedia(systemThemeQuery);
+    const sync = () => setSystemTheme(media.matches ? 'dark' : 'light');
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
 
   useEffect(() => {
     const detach = attachBridge();
@@ -74,9 +93,10 @@ export default function App() {
 
   useEffect(() => {
     document.body.setAttribute('arco-theme', theme);
+    localStorage.setItem('rankeymap.themeMode', themeMode);
     localStorage.setItem('rankeymap.theme', theme);
     invoke('app.setTheme', { theme }).catch(() => undefined);
-  }, [theme]);
+  }, [theme, themeMode]);
 
   useEffect(() => {
     localStorage.setItem('rankeymap.page', page);
@@ -122,11 +142,18 @@ export default function App() {
       case 'run':
         return <RunPage state={state} setPage={navigate} />;
       case 'settings':
-        return <SettingsPage state={state} theme={theme} setTheme={setThemeState} />;
+        return (
+          <SettingsPage
+            state={state}
+            themeMode={themeMode}
+            systemTheme={systemTheme}
+            setThemeMode={setThemeMode}
+          />
+        );
       default:
         return null;
     }
-  }, [state, page, theme]);
+  }, [state, page, themeMode, systemTheme]);
 
   if (error) {
     return (
@@ -219,7 +246,7 @@ export default function App() {
                 shape="circle"
                 type="text"
                 icon={theme === 'dark' ? <IconSun /> : <IconMoon />}
-                onClick={() => setThemeState(theme === 'dark' ? 'light' : 'dark')}
+                onClick={() => setThemeMode(theme === 'dark' ? 'light' : 'dark')}
               />
             </Tooltip>
           </div>

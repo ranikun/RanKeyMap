@@ -409,7 +409,7 @@ digits=[9]
    - 捕获 F6 成功；
    - 保存映射：`F6 → (289,1818) ×1，间隔 100 ms`。
 5. 运行页：开始监听 → 按 F6 → `映射 5 完成，用时 186 ms`，日志/触发计数同步。
-6. 主题：设置页切换深/浅色，Arco 内容、侧栏、原生标题栏颜色同步；截图见 `docs/images/app-settings.png`。
+6. 主题：默认“跟随系统”；通过 WebView2 `prefers-color-scheme` 监听 Windows 亮/暗模式。实测将 `AppsUseLightTheme` 从 0 改为 1 并广播 `ImmersiveColorSet` 后，界面从深色自动切到浅色；恢复为 0 后切回深色。设置页提供“跟随系统 / 深色 / 浅色”，选择会持久化。
 7. 无线连接 Modal：字段、首次配对开关、配对码输入正常渲染。
 8. 托盘：已移除 WinForms `ContextMenuStrip`，改为 Arco token 风格的 WPF 原生托盘菜单（系统通知区不能承载 DOM，因此这是 shell 级适配）；实际右击托盘图标已验证，深色截图见 `docs/images/tray-menu.png`，浅色记录见 `docs/evidence/tray-menu-light.png`。实际点击“开始监听”“停止监听”均成功，且不再出现 `Close while Window is closing` 异常。根因是菜单按钮已调用 `Close()` 后，`Deactivated` 又触发一次关闭；现在用 `_closing` 守卫并捕获关闭期间的 `InvalidOperationException`。
 9. 跨页导航与 `mapping.ensureEditor`：直接点“坐标编辑”会生成新的空映射草稿，不再出现空表单。
