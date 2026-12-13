@@ -23,7 +23,7 @@ public sealed class TrayService : IDisposable
         Action exitApplication)
     {
         var menu = new ContextMenuStrip();
-        menu.Items.Add(new ToolStripMenuItem("打开 ADB KeyMap", null, (_, _) => showWindow()));
+        menu.Items.Add(new ToolStripMenuItem("打开 RanKeyMap", null, (_, _) => showWindow()));
         menu.Items.Add(new ToolStripSeparator());
         _startItem = new ToolStripMenuItem("开始监听", null, (_, _) => startListening());
         _pauseItem = new ToolStripMenuItem("暂停监听", null, (_, _) => pauseListening());
@@ -38,7 +38,7 @@ public sealed class TrayService : IDisposable
         _icon = new NotifyIcon
         {
             Icon = _ownedIcon ?? SystemIcons.Application,
-            Text = "ADB KeyMap · 键触映射",
+            Text = "RanKeyMap · 键触映射",
             Visible = true,
             ContextMenuStrip = menu
         };
@@ -53,9 +53,9 @@ public sealed class TrayService : IDisposable
         _stopItem.Enabled = state != RunnerState.Stopped;
         _icon.Text = state switch
         {
-            RunnerState.Running => "ADB KeyMap · 正在监听",
-            RunnerState.Paused => "ADB KeyMap · 已暂停",
-            _ => "ADB KeyMap · 未启动"
+            RunnerState.Running => "RanKeyMap · 正在监听",
+            RunnerState.Paused => "RanKeyMap · 已暂停",
+            _ => "RanKeyMap · 未启动"
         };
     }
 

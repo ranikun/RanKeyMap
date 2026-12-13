@@ -28,6 +28,22 @@ function Find-Dotnet {
 }
 
 $dotnet = Find-Dotnet
+$web = Join-Path $root 'web'
+if (-not (Test-Path (Join-Path $web 'node_modules'))) {
+    Write-Host '安装前端依赖 ...'
+    & npm --prefix $web install --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw '前端依赖安装失败。' }
+}
+
+Write-Host '构建 React + Arco UI ...'
+& npm --prefix $web run build
+if ($LASTEXITCODE -ne 0) { throw '前端构建失败。' }
+if (-not (Test-Path (Join-Path $web 'dist\index.html'))) { throw '前端构建产物缺失：web\dist\index.html。' }
+
+Write-Host '运行前端测试 ...'
+& npm --prefix $web test
+if ($LASTEXITCODE -ne 0) { throw '前端测试失败。' }
+
 $platformTools = Join-Path $root 'tools\platform-tools'
 if (-not (Test-Path (Join-Path $platformTools 'adb.exe'))) {
     Write-Host '未找到 tools\platform-tools，先下载 ADB ...'

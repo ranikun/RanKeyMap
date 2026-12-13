@@ -1,0 +1,225 @@
+import { useEffect, useState } from 'react';
+import {
+  Alert,
+  Button,
+  Divider,
+  Form,
+  Input,
+  Radio,
+  Space,
+  Switch,
+  Tag
+} from '@arco-design/web-react';
+import {
+  IconCheckCircle,
+  IconFolder,
+  IconLock,
+  IconRefresh,
+  IconSave,
+  IconSettings
+} from '@arco-design/web-react/icon';
+import type { AppState } from '../api/types';
+import { run } from '../utils/run';
+
+interface Props {
+  state: AppState;
+  theme: 'dark' | 'light';
+  setTheme: (theme: 'dark' | 'light') => void;
+}
+
+export default function SettingsPage({ state, theme, setTheme }: Props) {
+  const [adbPath, setAdbPath] = useState(state.settings.adbPath);
+  const [interval, setIntervalValue] = useState(String(state.settings.minTriggerIntervalMs));
+
+  useEffect(() => {
+    setAdbPath(state.settings.adbPath);
+  }, [state.settings.adbPath]);
+
+  useEffect(() => {
+    setIntervalValue(String(state.settings.minTriggerIntervalMs));
+  }, [state.settings.minTriggerIntervalMs]);
+
+  const update = (key: string, value: unknown) => run('settings.update', { key, value });
+
+  return (
+    <div className="page-inner">
+      <div className="two-column">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <section className="panel">
+            <div className="panel-head">
+              <div>
+                <div className="panel-title">ADB 工具链</div>
+                <div className="panel-hint">留空时依次查找程序目录、Android SDK 与 PATH。</div>
+              </div>
+              <Tag color={state.adbReady ? 'green' : 'red'}>{state.adbVersion || '未就绪'}</Tag>
+            </div>
+            <Form layout="vertical">
+              <Form.Item label="adb.exe 路径">
+                <Input
+                  value={adbPath}
+                  onChange={setAdbPath}
+                  placeholder="自动检测，或填写完整路径"
+                />
+              </Form.Item>
+            </Form>
+            <Space wrap>
+              <Button
+                icon={<IconSave />}
+                type="primary"
+                onClick={async () => {
+                  await update('adbPath', adbPath.trim());
+                  await run('adb.test');
+                }}
+              >
+                保存并检测
+              </Button>
+              <Button icon={<IconFolder />} onClick={() => run('adb.browse')}>浏览…</Button>
+              <Button icon={<IconRefresh />} onClick={() => run('adb.restart')}>重启 ADB</Button>
+            </Space>
+            <div className="muted" style={{ marginTop: 12, fontSize: 10.5, lineHeight: 1.7, wordBreak: 'break-all' }}>
+              {state.adbSource}
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-title">权限与游戏兼容</div>
+            <div className="panel-hint" style={{ marginTop: 5 }}>
+              腾讯游戏常以管理员权限运行；标准权限下 Windows 会阻止低层键盘钩子。
+            </div>
+            <div className="form-row" style={{ marginTop: 10 }}>
+              <div className="form-row-copy">
+                <div className="form-row-title">当前权限</div>
+                <div className="form-row-desc">需要时通过 UAC 以管理员身份重启。</div>
+              </div>
+              <Tag color={state.isElevated ? 'green' : 'orange'}><IconLock style={{ marginRight: 4 }} />{state.elevationText}</Tag>
+            </div>
+            <Button
+              long
+              icon={<IconSettings />}
+              disabled={state.isElevated}
+              style={{ marginTop: 10 }}
+              onClick={() => run('app.restartAdmin')}
+            >
+              {state.isElevated ? '已是管理员权限' : '以管理员身份重启'}
+            </Button>
+
+            <div className="form-row" style={{ marginTop: 12 }}>
+              <div className="form-row-copy">
+                <div className="form-row-title">仅用 Raw Input（游戏兼容）</div>
+                <div className="form-row-desc">游戏屏蔽 WH_KEYBOARD_LL 时使用；可触发映射，但不拦截原键。重新开始监听后生效。</div>
+              </div>
+              <Switch checked={state.settings.rawInputOnly} onChange={(checked) => update('rawInputOnly', checked)} />
+            </div>
+            <div className="form-row">
+              <div className="form-row-copy">
+                <div className="form-row-title">拦截已映射按键</div>
+                <div className="form-row-desc">低层钩子生效时阻止按键继续传给前台窗口。</div>
+              </div>
+              <Switch checked={state.settings.suppressMappedKeys} onChange={(checked) => update('suppressMappedKeys', checked)} />
+            </div>
+            <div className="form-row">
+              <div className="form-row-copy">
+                <div className="form-row-title">忽略模拟按键</div>
+                <div className="form-row-desc">忽略 SendKeys / 自动化产生的按键；Raw Input 无法区分来源。</div>
+              </div>
+              <Switch checked={state.settings.ignoreInjectedKeys} onChange={(checked) => update('ignoreInjectedKeys', checked)} />
+            </div>
+          </section>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <section className="panel">
+            <div className="panel-title">触发与日志</div>
+            <div className="form-row" style={{ marginTop: 8 }}>
+              <div className="form-row-copy">
+                <div className="form-row-title">同键最小触发间隔</div>
+                <div className="form-row-desc">毫秒；0 表示不限制。长按仍只触发一次。</div>
+              </div>
+              <Input
+                value={interval}
+                onChange={setIntervalValue}
+                onBlur={() => {
+                  const value = Number(interval);
+                  if (Number.isInteger(value) && value >= 0) {
+                    update('minTriggerIntervalMs', value);
+                  }
+                }}
+                style={{ width: 100 }}
+                suffix="ms"
+              />
+            </div>
+            <div className="form-row">
+              <div className="form-row-copy">
+                <div className="form-row-title">详细日志</div>
+                <div className="form-row-desc">记录 ADB 命令与耗时，便于排查连接问题。</div>
+              </div>
+              <Switch checked={state.settings.verboseLogging} onChange={(checked) => update('verboseLogging', checked)} />
+            </div>
+            <Divider style={{ margin: '12px 0' }} />
+            <Space wrap>
+              <Button size="small" icon={<IconFolder />} onClick={() => run('logs.open')}>打开日志目录</Button>
+              <Button size="small" icon={<IconFolder />} onClick={() => run('config.open')}>打开配置目录</Button>
+            </Space>
+            <div className="mono muted" style={{ marginTop: 10, fontSize: 10.5, lineHeight: 1.8, wordBreak: 'break-all' }}>
+              <div>{state.configPath}</div>
+              <div>{state.logDirectory}</div>
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-title">桌面与主题</div>
+            <div className="form-row" style={{ marginTop: 8 }}>
+              <div className="form-row-copy">
+                <div className="form-row-title">主题</div>
+                <div className="form-row-desc">切换会立即应用到 Arco 组件。</div>
+              </div>
+              <Radio.Group
+                type="button"
+                value={theme}
+                onChange={(value) => setTheme(value as 'dark' | 'light')}
+                options={[
+                  { label: '深色', value: 'dark' },
+                  { label: '浅色', value: 'light' }
+                ]}
+              />
+            </div>
+            <div className="form-row">
+              <div className="form-row-copy">
+                <div className="form-row-title">关闭窗口时最小化到托盘</div>
+                <div className="form-row-desc">监听继续运行；完全退出请使用托盘菜单。</div>
+              </div>
+              <Switch checked={state.settings.minimizeToTray} onChange={(checked) => update('minimizeToTray', checked)} />
+            </div>
+            <div className="form-row">
+              <div className="form-row-copy">
+                <div className="form-row-title">启动时最小化</div>
+                <div className="form-row-desc">配合 --autostart 可开机后直接隐藏到托盘。</div>
+              </div>
+              <Switch checked={state.settings.startMinimized} onChange={(checked) => update('startMinimized', checked)} />
+            </div>
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginTop: 12 }}
+              content="RanKeyMap 仅用于你拥有或获授权调试的设备。"
+            />
+          </section>
+
+          <section className="panel">
+            <div className="panel-title">关于</div>
+            <div className="panel-hint" style={{ marginTop: 6 }}>
+              RanKeyMap / ADB KeyMap {state.version} · {state.build}
+            </div>
+            <div className="muted" style={{ marginTop: 5, fontSize: 10.5 }}>
+              UI: React + Arco Design · 平台: Windows 10/11 · 无投屏、无 Root
+            </div>
+            <Space size={6} style={{ marginTop: 10 }}>
+              <Button size="small" icon={<IconCheckCircle />} onClick={() => run('adb.test')}>检测 ADB</Button>
+              <Button size="small" onClick={() => run('app.openConfig')}>配置目录</Button>
+            </Space>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

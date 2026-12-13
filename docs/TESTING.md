@@ -2,7 +2,7 @@
 
 测试日期：2026-12-12（Asia/Shanghai）  
 测试机器：Windows 11 build 26300，x64  
-应用：ADB KeyMap 1.0.1（.NET 8 自包含）  
+应用：RanKeyMap 2.0.0（.NET 8 + WebView2 + React/Arco，自包含）  
 Android：Google APIs x86_64 模拟器，Android 14（API 34），1080×2400  
 ADB：37.0.3（platform-tools），协议 41
 
@@ -245,6 +245,7 @@ TAP OK (545,1442) ×1 interval=0ms in 103ms
 | 实体 Android 手机 USB | 测试环境没有实体手机 | 使用模拟器验证，ADB 协议同一路径 |
 | 真实局域网无线调试 | 实体 V2408A 已发现；配对码未输入，故未完成 `adb connect` | 发现/TXT/配对界面已实现；连接待用户在界面输入配对码 |
 | 腾讯游戏前台捕获 | 未安装/未在腾讯游戏进程内测试 | 低层钩子 + Raw Input 双后端、Raw Input 兼容模式、管理员重启均已实现；需实机验证 |
+| Arco WebView2 UI | 已联调核心路径 | 页面/截图/映射/运行/主题通过；托盘、导入导出、高 DPI 多屏未逐项回归 |
 | 多实体设备同时连接 | 只有一台模拟器和一台待配对实体机 | 设备列表/选择/解析已实现；解析有单元测试 |
 | 未授权/离线设备 | 无法在不破坏当前模拟器的前提下构造 | 解析与 UI 状态已实现，单元测试覆盖 parser |
 | 高 DPI 缩放 | 测试机 100% | WPF PerMonitorV2 + 自定义 WindowChrome；未在 125%/150% 下截图验证 |
@@ -390,7 +391,29 @@ digits=[9]
 证据：[raw-input-test.txt](evidence/raw-input-test.txt)  
 截图：[settings-game-compat.png](evidence/settings-game-compat.png)
 
-## 17. 复现测试
+## 17. Arco WebView2 UI 联调
+
+2026-12-13，Windows 11 + Android 14 模拟器 1080×2400。
+
+已验证：
+
+1. `scripts/build.ps1`：`npm run build`（tsc + Vite）→ `npm test`（3 个坐标换算测试）→ .NET 构建 → 18 个 Core 测试 → 自包含发布；`dist/ADBKeyMap/web/` 包含 `index.html` 与 assets。
+2. WPF 启动 WebView2，虚拟站点 `https://app.local/index.html` 加载 React/Arco；页面标题、侧栏、设备页、映射表、编辑页、运行页、设置页正常。
+3. 设备页检测 `emulator-5554`，显示 Android 14、1080×2400、ADB 1.0.41。
+4. 坐标编辑：
+   - `screenshot.capture` → 1080×2400 / 82 KB；
+   - 截图通过 `https://shot.local/screenshot-{version}.png` 显示；
+   - 点击截图像素位置后，X/Y 输入得到 `289 / 1818`（按显示尺寸换算到原始像素）；
+   - 捕获 F6 成功；
+   - 保存映射：`F6 → (289,1818) ×1，间隔 100 ms`。
+5. 运行页：开始监听 → 按 F6 → `映射 5 完成，用时 186 ms`，日志/触发计数同步。
+6. 主题：设置页切换深/浅色，Arco 内容、侧栏、原生标题栏颜色同步；截图见 `docs/images/app-settings.png`。
+7. 无线连接 Modal：字段、首次配对开关、配对码输入正常渲染。
+8. 跨页导航与 `mapping.ensureEditor`：直接点“坐标编辑”会生成新的空映射草稿，不再出现空表单。
+
+未回归：托盘关闭/重开、导入/导出文件选择、扫描局域网 Modal 的真实设备交互、高 DPI 多显示器、真实腾讯游戏。
+
+## 18. 复现测试
 ```powershell
 # 构建
 .\scripts\build.ps1
@@ -407,6 +430,7 @@ dotnet run --project .\tools\KeyMapADB.Verify -- \
 # 应用
 .\dist\ADBKeyMap\ADBKeyMap.exe
 ```
+
 
 
 

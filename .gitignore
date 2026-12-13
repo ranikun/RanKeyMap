@@ -15,3 +15,8 @@ tools/mdns-probe/node_modules/
 
 tools/platform-tools.zip
 
+web/node_modules/
+web/dist/
+
+*.tsbuildinfo
+

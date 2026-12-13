@@ -1,6 +1,6 @@
-# ADB KeyMap（键触映射）
+# RanKeyMap（ADB KeyMap）
 
-一个 Windows 10/11 桌面程序：把电脑键盘上的按键映射为 Android 设备屏幕上的坐标点击，通过 ADB 注入触摸事件。
+一个 Windows 10/11 桌面程序：把电脑键盘上的按键映射为 Android 设备屏幕上的坐标点击，通过 ADB 注入触摸事件。UI 使用 **WPF + WebView2 + React 18 + Arco Design**。
 
 > GitHub：<https://github.com/ranikun/RanKeyMap>  
 > 发布包：在仓库的 Releases 页面下载 `ADBKeyMap-win-x64.zip`。
@@ -20,6 +20,20 @@
 | ![运行与日志](docs/images/app-run.png) | ![设置](docs/images/app-settings.png) |
 
 ![局域网发现](docs/images/app-discovery.png)
+
+## UI 架构
+
+- WPF 只负责窗口、系统托盘、WebView2 容器和原生能力。
+- React 18 + Arco Design 负责全部页面、弹窗、主题和交互。
+- .NET Core 继续负责 ADB、mDNS、键盘钩子/Raw Input、映射执行、配置和日志。
+- 前后端通过 `WebUiBridge` 的 JSON 命令/状态快照通信；坐标编辑使用设备原始像素。
+- 版本锁定：React 18.3.1、`@arco-design/web-react` 2.66.19、Vite 6.0.7、WebView2 1.0.4370.26。
+
+详细设计、协议和组件规范：
+
+- [UI 迁移设计](docs/UI_MIGRATION.md)
+- [Arco 使用规范](web/ARCO.md)
+- [官方文档快照](docs/arco/)
 
 ## 功能状态
 
@@ -79,28 +93,40 @@
 
 ## 从源码构建
 
-要求：Windows 10/11 x64、.NET 8 SDK、PowerShell 7（或 Windows PowerShell 5.1）。
+要求：Windows 10/11 x64、.NET 8 SDK、Node.js 20+ / npm、WebView2 Evergreen Runtime（Windows 11 通常自带）、PowerShell 7（或 Windows PowerShell 5.1）。
 
 ```powershell
-# 1. 下载 ADB（如果 tools\platform-tools 不存在）
+# 1. 安装前端依赖（首次）
+cd web
+npm install
+cd ..
+
+# 2. 下载 ADB（如果 tools\platform-tools 不存在）
 .\scripts\setup-adb.ps1
 
-# 2. 构建、运行测试、发布自包含版本，并打包
+# 3. 构建前端、运行 Core 测试、发布自包含版本，并打包
 .\scripts\build.ps1
 ```
 
 构建产物：
 
-- `dist\ADBKeyMap\ADBKeyMap.exe`（自包含，含 `platform-tools`）
+- `dist\ADBKeyMap\ADBKeyMap.exe`（自包含 .NET 8，含 `web/` 与 `platform-tools`）
 - `dist\ADBKeyMap-win-x64.zip`
 
 开发构建：
 
 ```powershell
+# 前端开发服务器（可选，WebView2 通过 RANKEYMAP_UI_URL 加载）
+cd web
+npm run dev
+
+# 另一个终端：构建前端生产资源并运行 WPF 宿主
+npm --prefix web run build
 dotnet build .\KeyMapADB.sln
-dotnet test .\tests\KeyMapADB.Core.Tests\KeyMapADB.Core.Tests.csproj
 dotnet run --project .\src\KeyMapADB\KeyMapADB.csproj
 ```
+
+> 只运行 `dotnet run` 时，WPF 会加载 `src\KeyMapADB\bin\...\web\` 中已有的前端构建产物；修改 React 后需重新 `npm run build`，或设置 `RANKEYMAP_UI_URL=http://127.0.0.1:5173` 使用 Vite 开发服务器。
 
 > 开发机没有全局 `dotnet` 时，可使用仓库内的 `tools\dotnet\dotnet.exe`；构建脚本会自动优先使用它。
 
@@ -145,6 +171,7 @@ JSON 结构（节选）：
     "adbPath": "",
     "suppressMappedKeys": true,
     "ignoreInjectedKeys": false,
+    "rawInputOnly": false,
     "minimizeToTray": true,
     "startMinimized": false,
     "verboseLogging": false,
@@ -162,25 +189,32 @@ JSON 结构（节选）：
 ## 架构
 
 ```text
-WPF UI (MainWindow + Pages)
+WPF MainWindow (native window / tray)
         │
-        ├── MainViewModel / AppCommands
-        │      ├── KeyboardHookService (WH_KEYBOARD_LL)
-        │      ├── MappingRunner (Channel + 单工作线程)
-        │      ├── AdbService (Process → adb.exe)
-        │      ├── ConfigService (JSON + 原子写入)
-        │      └── LogService (UI + 文件)
-        └── Core library (models, parsers, runner, hook)
+        └── WebView2 (web/index.html)
+                │  JSON commands + state snapshots
+                ▼
+        React 18 + Arco Design (web/src)
+                │  WebUiBridge
+                ▼
+        MainViewModel / AppCommands
+               ├── KeyboardHookService + RawKeyboardInputService
+               ├── MappingRunner (Channel + 单工作线程)
+               ├── AdbService (Process → adb.exe)
+               ├── ConfigService (JSON + 原子写入)
+               └── LogService (UI + 文件)
+        └── Core library (models, parsers, runner, hooks)
 ```
 
 关键点：
 
+- WPF 只负责窗口、托盘、WebView2 容器、原生文件对话框与 UAC；所有业务页面在 React/Arco 中。
 - 全局钩子安装在专用 STA 线程；回调只做事件分类并入队，不阻塞输入线程。
 - 同时注册 Raw Input 后台监听作为兜底；部分腾讯游戏屏蔽 `WH_KEYBOARD_LL` 时仍能捕获按键。两路事件按 120ms 去重，不会重复点击。
 - 一次按键对应的多次点击被合并为**一条** `adb shell` 脚本，在设备端用 `sleep` 控制间隔，减少 USB/ADB 往返。
 - 同一映射执行期间的新触发会被忽略；长按产生的重复 keydown 也会被忽略。
 - ADB 调用全部异步、可取消，停止监听会终止当前 adb 进程。
-- 截图只用于编辑；切换设备会清除旧截图，避免把旧设备坐标误用到新设备。
+- 截图只用于编辑；React 通过 `shot.local` 虚拟站点显示截图，避免把大图塞进每条状态消息；切换设备会清除旧截图。
 
 详细设计见 [docs/DESIGN.md](docs/DESIGN.md)，技术调研见 [docs/RESEARCH.md](docs/RESEARCH.md)，真实测试记录见 [docs/TESTING.md](docs/TESTING.md)。
 
@@ -194,19 +228,24 @@ WPF UI (MainWindow + Pages)
 - F2 ×1 → 输入 `2`
 - 连续 6 次 keydown + 1 次 keyup → 仅触发一次
 - 窗口最小化、关闭到托盘后按键仍然触发
-- 18 个核心单元测试全部通过
+- Arco UI：设备页、映射表、坐标截图点击、按键捕获、保存映射、运行页触发
+- Arco 主题：深色/浅色切换，侧栏与内容同步
+- 18 个 Core 单元测试 + 3 个前端坐标换算测试通过
+- 生产构建启动验证：`dist\ADBKeyMap\ADBKeyMap.exe` 从 `web/index.html` 加载 React UI
 
 完整命令、日志与截图见 [docs/TESTING.md](docs/TESTING.md)。
 
 ## 项目结构
 
 ```text
-src/KeyMapADB/             WPF 桌面程序
+src/KeyMapADB/             WPF 宿主、WebView2、WebUiBridge、托盘
 src/KeyMapADB.Core/        与 UI 无关的核心逻辑
+web/                       React 18 + Arco Design 前端
 tests/KeyMapADB.Core.Tests 单元测试
 tools/KeyMapADB.Verify     命令行 ADB 截图/点击验证器
 scripts/                   构建、下载 ADB、验证脚本
-docs/                      调研、设计、测试、需求追踪
+docs/                      调研、设计、迁移、测试、需求追踪
+docs/arco/                 Arco 官方文档快照（开发上下文）
 dist/                      发布产物（构建后生成）
 ```
 
@@ -227,4 +266,5 @@ dist/                      发布产物（构建后生成）
 本项目代码使用 MIT License。发布包中的 Android Platform-Tools 来自 Google，遵循其自带 `NOTICE.txt` 与 Android SDK 许可；详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 本项目仅用于你拥有或获授权调试的设备。请遵守目标设备、应用与所在地区的法律法规。
+
 

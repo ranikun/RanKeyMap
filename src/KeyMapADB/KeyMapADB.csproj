@@ -11,10 +11,10 @@
     <RootNamespace>KeyMapADB</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.1</Version>
-    <FileVersion>1.0.1.0</FileVersion>
-    <AssemblyTitle>ADB KeyMap</AssemblyTitle>
-    <Product>ADB KeyMap</Product>
+    <Version>2.0.0</Version>
+    <FileVersion>2.0.0.0</FileVersion>
+    <AssemblyTitle>RanKeyMap</AssemblyTitle>
+    <Product>RanKeyMap</Product>
     <Description>Windows keyboard to Android ADB touch mapping tool</Description>
     <Company>KeyMapADB</Company>
     <Copyright>MIT License</Copyright>
@@ -26,6 +26,15 @@
 
   <ItemGroup>
     <ProjectReference Include="..\KeyMapADB.Core\KeyMapADB.Core.csproj" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\web\dist\**\*">
+      <Link>web\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>
@@ -34,3 +43,5 @@
   </ItemGroup>
 
 </Project>
+
+

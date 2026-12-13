@@ -187,7 +187,7 @@ AppConfig
 | 设置 | ADB 路径、钩子行为、最小间隔、详细日志、托盘/启动行为 |
 | 局域网发现弹窗 | mDNS 候选、设备名/序列号/API、连接、配对 |
 
-视觉：深色 Fluent 风格，自定义 `WindowChrome` 标题栏，圆角卡片、Segoe UI Variable/Segoe UI 字体、强调色 `#5CC8FF`。
+UI 宿主：WPF `MainWindow` 只包含原生窗口、托盘和 `WebView2`；页面由 React 18 + Arco Design 渲染。`WebUiBridge` 通过 JSON 命令和状态快照连接两端；截图通过 `shot.local` 虚拟站点加载，不进入状态消息。主题由 `body[arco-theme]` + Arco CSS 变量切换，并同步 DWM 标题栏明暗。
 
 ## 8. 错误与可恢复性
 
@@ -198,7 +198,7 @@ AppConfig
 | 截图失败 | 回退路径；日志含 adb stderr；Toast 提示 |
 | 点击失败 | 运行日志记录失败原因，继续监听 |
 | 设备断开 | 自动暂停，提示，保留映射 |
-| 钩子安装失败 | 启动失败，停止 runner，提示 |
+| 钩子安装失败 | 自动使用 Raw Input；两者都失败才停止启动并提示 |
 | 配置损坏 | 备份、恢复 backup、默认方案 |
 | 端口/地址错误 | 无线对话框校验；`adb` 错误原样显示 |
 | 应用退出 | 停止 runner/钩子，保存配置，释放托盘 |
@@ -206,6 +206,7 @@ AppConfig
 ## 9. 安全与隐私
 
 - 无自建网络服务，不上传截图/按键/设备信息；
+- WebView2 只加载本地 `app.local` 生产资源或显式 `RANKEYMAP_UI_URL` 开发地址；截图通过本地 `shot.local` 虚拟站点读取；
 - 默认标准权限运行，需要时由用户主动选择“以管理员身份重启”；不 Root，不安装 APK；
 - 配对码不写日志；
 - 日志保存在本机 `%APPDATA%`；

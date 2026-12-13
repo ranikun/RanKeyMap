@@ -62,6 +62,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private bool _toastVisible;
     private Brush _toastBrush = Brushes.Transparent;
     private int _triggerCount;
+    private int _toastSequence;
+    private int _screenshotVersion;
+    private ToastKind _toastKind = ToastKind.Info;
     private string _lastTriggerText = "尚无触发";
     private string _lastTriggerDetail = "按下已绑定按键后，这里会显示结果。";
     private RunnerState _runState = RunnerState.Stopped;
@@ -131,8 +134,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public string ConfigPath => _configService.ConfigPath;
     public string ConfigDirectory { get; }
     public string LogDirectory { get; }
-    public string VersionText => "1.0.1";
-    public string BuildText => ".NET 8 · WPF · ADB";
+    public string VersionText => "2.0.0";
+    public string BuildText => ".NET 8 · WebView2 · Arco Design";
 
     public event EventHandler<string>? NavigationRequested;
 
@@ -277,6 +280,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }) ?? Brushes.Gray);
 
     public int TriggerCount { get => _triggerCount; private set => SetProperty(ref _triggerCount, value); }
+    public int ToastSequence { get => _toastSequence; private set => SetProperty(ref _toastSequence, value); }
+    public ToastKind ToastKind => _toastKind;
+    public int ScreenshotVersion { get => _screenshotVersion; private set => SetProperty(ref _screenshotVersion, value); }
+    public byte[]? ScreenshotBytes => _screenshotBytes;
+    public string? ScreenshotSerial => _screenshotSerial;
     public string LastTriggerText { get => _lastTriggerText; private set => SetProperty(ref _lastTriggerText, value); }
     public string LastTriggerDetail { get => _lastTriggerDetail; private set => SetProperty(ref _lastTriggerDetail, value); }
 
@@ -369,6 +377,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public void ShowToast(string message, ToastKind kind = ToastKind.Info)
     {
         ToastMessage = message;
+        _toastKind = kind;
+        OnPropertyChanged(nameof(ToastKind));
+        ToastSequence++;
         ToastBrush = (Brush)(Application.Current.TryFindResource(kind switch
         {
             ToastKind.Success => "SuccessBrush",
@@ -623,6 +634,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             _screenshotHeight = height;
             _screenshotTime = DateTime.Now;
             Screenshot = image;
+            ScreenshotVersion++;
             if (SelectedDevice is not null)
             {
                 SelectedDevice.ScreenWidth = width;
@@ -681,6 +693,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _screenshotWidth = 0;
         _screenshotHeight = 0;
         Screenshot = null;
+        ScreenshotVersion++;
         OnPropertyChanged(nameof(ScreenshotInfo));
         OnPropertyChanged(nameof(ResolutionMismatch));
         _log.Log(LogLevel.Info, reason);
@@ -693,10 +706,45 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Navigate("editor");
     }
 
+    /// <summary>Initializes an empty editor when the user opens the editor nav directly.</summary>
+    public void EnsureEditor()
+    {
+        if (string.IsNullOrWhiteSpace(Editor.Name) &&
+            string.IsNullOrWhiteSpace(Editor.EditingId) &&
+            Editor.VirtualKey == 0)
+        {
+            Editor.LoadNew(SelectedProfile);
+        }
+    }
+
     public void BeginEditMapping(MappingItem mapping)
     {
         Editor.Load(mapping);
         Navigate("editor");
+    }
+
+    public void DeleteMappingWithoutConfirm(MappingItem mapping)
+    {
+        if (SelectedProfile is null)
+        {
+            return;
+        }
+
+        SelectedProfile.Mappings.Remove(mapping);
+        SelectedProfile.RaiseSummaryChanged();
+        UpdateSuppressKeys();
+        ScheduleSave();
+        _log.Log(LogLevel.Info, $"已删除映射：{mapping.Name}");
+        ShowToast("映射已删除。", ToastKind.Success);
+    }
+
+    public void SetMappingEnabled(MappingItem mapping, bool enabled)
+    {
+        mapping.Enabled = enabled;
+        SelectedProfile?.RaiseSummaryChanged();
+        UpdateSuppressKeys();
+        ScheduleSave();
+        _log.Log(LogLevel.Info, $"映射“{mapping.Name}”已{(enabled ? "启用" : "禁用")}。");
     }
 
     public async Task DeleteMappingAsync(MappingItem mapping)
@@ -716,12 +764,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
-        SelectedProfile.Mappings.Remove(mapping);
-        SelectedProfile.RaiseSummaryChanged();
-        UpdateSuppressKeys();
-        ScheduleSave();
-        _log.Log(LogLevel.Info, $"已删除映射：{mapping.Name}");
-        ShowToast("映射已删除。", ToastKind.Success);
+        DeleteMappingWithoutConfirm(mapping);
     }
 
     public void SaveEditorMapping()
@@ -1002,6 +1045,54 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         await Task.CompletedTask;
     }
 
+    public bool RenameProfileTo(string name)
+    {
+        if (SelectedProfile is null)
+        {
+            return false;
+        }
+
+        name = name.Trim();
+        if (name.Length == 0)
+        {
+            ShowToast("方案名称不能为空。", ToastKind.Warning);
+            return false;
+        }
+
+        if (Profiles.Any(p => p != SelectedProfile && p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            ShowToast("已存在同名方案。", ToastKind.Warning);
+            return false;
+        }
+
+        SelectedProfile.Name = name;
+        ScheduleSave();
+        _log.Log(LogLevel.Info, $"方案已重命名为：{name}");
+        return true;
+    }
+
+    public bool DeleteProfileWithoutConfirm()
+    {
+        if (SelectedProfile is null)
+        {
+            return false;
+        }
+
+        if (Profiles.Count == 1)
+        {
+            ShowToast("至少保留一个映射方案。", ToastKind.Warning);
+            return false;
+        }
+
+        var removed = SelectedProfile;
+        Profiles.Remove(removed);
+        SelectedProfile = Profiles.FirstOrDefault();
+        ScheduleSave();
+        _log.Log(LogLevel.Info, $"已删除方案：{removed.Name}");
+        ShowToast("方案已删除。", ToastKind.Success);
+        return true;
+    }
+
     public async Task DeleteProfileAsync()
     {
         if (SelectedProfile is null)
@@ -1025,11 +1116,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
-        var removed = SelectedProfile;
-        Profiles.Remove(removed);
-        SelectedProfile = Profiles.FirstOrDefault();
-        ScheduleSave();
-        _log.Log(LogLevel.Info, $"已删除方案：{removed.Name}");
+        DeleteProfileWithoutConfirm();
     }
 
     public async Task ImportProfilesAsync()
@@ -1124,6 +1211,46 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             "换算");
         if (!confirmed)
         {
+            return;
+        }
+
+        var sx = (double)_screenshotWidth / profile.ReferenceWidth.Value;
+        var sy = (double)_screenshotHeight / profile.ReferenceHeight.Value;
+        foreach (var mapping in profile.Mappings)
+        {
+            mapping.X = Math.Clamp((int)Math.Round(mapping.X * sx), 0, _screenshotWidth - 1);
+            mapping.Y = Math.Clamp((int)Math.Round(mapping.Y * sy), 0, _screenshotHeight - 1);
+        }
+
+        profile.ReferenceWidth = _screenshotWidth;
+        profile.ReferenceHeight = _screenshotHeight;
+        profile.RaiseSummaryChanged();
+        ScheduleSave();
+        _log.Log(LogLevel.Success, $"坐标已按比例换算到 {_screenshotWidth}×{_screenshotHeight}。");
+        ShowToast("坐标已换算。", ToastKind.Success);
+    }
+
+    public void RescaleMappingsWithoutConfirm()
+    {
+        var profile = SelectedProfile;
+        if (profile is null || Screenshot is null)
+        {
+            ShowToast("请先截取当前设备屏幕。", ToastKind.Warning);
+            return;
+        }
+
+        if (profile.ReferenceWidth is not > 0 || profile.ReferenceHeight is not > 0)
+        {
+            profile.ReferenceWidth = _screenshotWidth;
+            profile.ReferenceHeight = _screenshotHeight;
+            ScheduleSave();
+            ShowToast("已记录当前校准尺寸。", ToastKind.Success);
+            return;
+        }
+
+        if (profile.ReferenceWidth == _screenshotWidth && profile.ReferenceHeight == _screenshotHeight)
+        {
+            ShowToast("当前方案已按此分辨率校准，无需换算。", ToastKind.Info);
             return;
         }
 
@@ -1393,7 +1520,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         await ConnectWirelessOptionsAsync(options);
     }
 
-    private async Task<bool> ConnectWirelessOptionsAsync(WirelessOptions options)
+    public async Task<bool> ConnectWirelessOptionsAsync(WirelessOptions options)
     {
         IsBusy = true;
         BusyText = "正在连接无线设备…";
@@ -1582,11 +1709,28 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
+        await EnableTcpipOptionsAsync(options.Host, options.Port);
+    }
+
+    public async Task EnableTcpipOptionsAsync(string host, int port)
+    {
+        if (SelectedDevice is null || !SelectedDevice.IsOnline)
+        {
+            ShowToast("请先通过 USB 连接并选择设备。", ToastKind.Warning);
+            return;
+        }
+
+        if (SelectedDevice.ConnectionKind == ConnectionKind.Wireless)
+        {
+            ShowToast("当前已是无线连接。", ToastKind.Info);
+            return;
+        }
+
         IsBusy = true;
         BusyText = "正在启用无线 ADB…";
         try
         {
-            var tcpip = await _adb.TcpIpAsync(SelectedDevice.Serial, options.Port);
+            var tcpip = await _adb.TcpIpAsync(SelectedDevice.Serial, port);
             if (!tcpip.Success)
             {
                 ShowToast("启用 TCP/IP 失败：" + tcpip.Message, ToastKind.Error);
@@ -1594,7 +1738,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             }
 
             await Task.Delay(1200);
-            var endpoint = $"{options.Host}:{options.Port}";
+            var endpoint = $"{host}:{port}";
             var connect = await _adb.ConnectAsync(endpoint);
             var ok = connect.Success && connect.StandardOutput.Contains("connected", StringComparison.OrdinalIgnoreCase);
             _log.Log(ok ? LogLevel.Success : LogLevel.Warning,
@@ -1678,8 +1822,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
     }
 
-    public void SaveNow()
-    {
+    public void ScheduleSaveForBridge() => ScheduleSave();
+
+    public void SaveNow()    {
         _saveTimer.Stop();
         FlushSave();
     }

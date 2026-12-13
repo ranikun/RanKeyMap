@@ -1,17 +1,21 @@
 using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Interop;
-using System.Windows.Media;
 using KeyMapADB.Core;
 using KeyMapADB.Services;
+using KeyMapADB.Web;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
 
 namespace KeyMapADB;
 
 public partial class MainWindow : Window
 {
     private TrayService? _tray;
+    private WebUiBridge? _bridge;
     private bool _exiting;
     private bool _hiddenBalloonShown;
     private bool _initialized;
@@ -21,13 +25,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         ViewModel = new MainViewModel();
         DataContext = ViewModel;
-        ViewModel.NavigationRequested += (_, page) => ShowPage(page);
         ViewModel.PropertyChanged += ViewModelOnPropertyChanged;
         Loaded += OnLoaded;
         Closing += OnClosing;
-        StateChanged += OnWindowStateChanged;
         SourceInitialized += OnSourceInitialized;
-        ShowPage("device");
     }
 
     public MainViewModel ViewModel { get; }
@@ -43,6 +44,7 @@ public partial class MainWindow : Window
         CreateTray();
         await ViewModel.InitializeAsync(App.Autostart, App.StartMinimized);
         UpdateTrayState();
+        await InitializeWebViewAsync();
 
         if (App.StartMinimized || ViewModel.Settings.StartMinimized)
         {
@@ -51,6 +53,118 @@ public partial class MainWindow : Window
                 WindowState = WindowState.Minimized;
             }
         }
+    }
+
+    private async Task InitializeWebViewAsync()
+    {
+        try
+        {
+            var userDataFolder = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "ADBKeyMap",
+                "WebView2");
+            Directory.CreateDirectory(userDataFolder);
+            var screenshotFolder = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "ADBKeyMap",
+                "shots");
+            Directory.CreateDirectory(screenshotFolder);
+
+            var environment = await CoreWebView2Environment.CreateAsync(null, userDataFolder);
+            await WebView.EnsureCoreWebView2Async(environment);
+
+            var core = WebView.CoreWebView2;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.AreDevToolsEnabled = Debugger.IsAttached;
+            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            core.Settings.IsZoomControlEnabled = false;
+            core.NewWindowRequested += (_, args) => args.Handled = true;
+            core.NavigationCompleted += OnNavigationCompleted;
+            core.ProcessFailed += (_, args) =>
+            {
+                ShowStartupError($"WebView2 进程异常：{args.ProcessFailedKind}");
+            };
+
+            _bridge = new WebUiBridge(WebView, ViewModel, screenshotFolder);
+            _bridge.ThemeChanged += ApplyWindowTheme;
+            _bridge.Attach();
+
+            core.SetVirtualHostNameToFolderMapping(
+                "shot.local",
+                screenshotFolder,
+                CoreWebView2HostResourceAccessKind.Allow);
+
+            var devUrl = Environment.GetEnvironmentVariable("RANKEYMAP_UI_URL");
+            if (!string.IsNullOrWhiteSpace(devUrl) &&
+                Uri.TryCreate(devUrl, UriKind.Absolute, out var uri) &&
+                uri.Scheme is "http" or "https")
+            {
+                core.Navigate(uri.ToString());
+                return;
+            }
+
+            var webRoot = Path.Combine(AppContext.BaseDirectory, "web");
+            var index = Path.Combine(webRoot, "index.html");
+            if (!File.Exists(index))
+            {
+                ShowStartupError("未找到前端资源：web/index.html。请先运行 web 构建，或使用发布包。");
+                return;
+            }
+
+            core.SetVirtualHostNameToFolderMapping(
+                "app.local",
+                webRoot,
+                CoreWebView2HostResourceAccessKind.Allow);
+            core.Navigate("https://app.local/index.html");
+        }
+        catch (Exception ex)
+        {
+            ShowStartupError("无法启动 WebView2 界面：" + ex.Message);
+        }
+    }
+
+    private void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
+    {
+        if (e.IsSuccess)
+        {
+            LoadingLayer.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            ShowStartupError($"界面加载失败：{e.WebErrorStatus}");
+        }
+    }
+
+    private void ApplyWindowTheme(bool dark)
+    {
+        try
+        {
+            var handle = new WindowInteropHelper(this).Handle;
+            if (handle != IntPtr.Zero)
+            {
+                var value = dark ? 1 : 0;
+                DwmSetWindowAttribute(handle, 20, ref value, sizeof(int));
+            }
+
+            WebView.DefaultBackgroundColor = dark
+                ? System.Drawing.Color.FromArgb(11, 15, 20)
+                : System.Drawing.Color.White;
+            Background = dark
+                ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(11, 15, 20))
+                : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Colors.White);
+        }
+        catch
+        {
+            // Native chrome is best-effort.
+        }
+    }
+
+    private void ShowStartupError(string message)
+    {
+        LoadingLayer.Visibility = Visibility.Visible;
+        ErrorText.Text = message;
+        ErrorText.Visibility = Visibility.Visible;
     }
 
     private void CreateTray()
@@ -90,65 +204,6 @@ public partial class MainWindow : Window
         _tray?.UpdateState(ViewModel.RunState);
     }
 
-    private void OnNavClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is RadioButton { Uid: string page })
-        {
-            ViewModel.Navigate(page);
-        }
-    }
-
-    private void ShowPage(string page)
-    {
-        if (DevicePageView is null)
-        {
-            return;
-        }
-
-        DevicePageView.Visibility = page == "device" ? Visibility.Visible : Visibility.Collapsed;
-        MappingsPageView.Visibility = page == "mappings" ? Visibility.Visible : Visibility.Collapsed;
-        EditorPageView.Visibility = page == "editor" ? Visibility.Visible : Visibility.Collapsed;
-        RunPageView.Visibility = page == "run" ? Visibility.Visible : Visibility.Collapsed;
-        SettingsPageView.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
-
-        NavDevice.IsChecked = page == "device";
-        NavMappings.IsChecked = page == "mappings";
-        NavEditor.IsChecked = page == "editor";
-        NavRun.IsChecked = page == "run";
-        NavSettings.IsChecked = page == "settings";
-    }
-
-    private void OnMinimizeClick(object sender, RoutedEventArgs e)
-    {
-        WindowState = WindowState.Minimized;
-    }
-
-    private void OnMaximizeClick(object sender, RoutedEventArgs e)
-    {
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-    }
-
-    private void OnWindowStateChanged(object? sender, EventArgs e)
-    {
-        if (MaximizeButton is null)
-        {
-            return;
-        }
-
-        MaximizeButton.Content = WindowState == WindowState.Maximized ? "❐" : "□";
-    }
-
-    private void OnCloseClick(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.Settings.MinimizeToTray && HideToTray(showBalloon: true))
-        {
-            return;
-        }
-
-        Close();
-    }
-
-    /// <summary>Returns false when no tray icon exists and the window cannot hide safely.</summary>
     private bool HideToTray(bool showBalloon)
     {
         if (_tray is null)
@@ -160,7 +215,7 @@ public partial class MainWindow : Window
         if (showBalloon && !_hiddenBalloonShown)
         {
             _hiddenBalloonShown = true;
-            _tray.ShowBalloon("ADB KeyMap 仍在后台运行",
+            _tray.ShowBalloon("RanKeyMap 仍在后台运行",
                 ViewModel.RunState == RunnerState.Running
                     ? "键盘监听继续生效。双击托盘图标可重新打开窗口。"
                     : "双击托盘图标打开窗口，或从托盘菜单开始监听。");
@@ -181,6 +236,7 @@ public partial class MainWindow : Window
         Topmost = true;
         Topmost = false;
         Focus();
+        WebView.Focus();
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
@@ -196,6 +252,8 @@ public partial class MainWindow : Window
         if (!_exiting)
         {
             _exiting = true;
+            _bridge?.Dispose();
+            _bridge = null;
             _tray?.Dispose();
             _tray = null;
         }
@@ -209,6 +267,8 @@ public partial class MainWindow : Window
         }
 
         _exiting = true;
+        _bridge?.Dispose();
+        _bridge = null;
         _tray?.Dispose();
         _tray = null;
         ViewModel.SaveNow();
