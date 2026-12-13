@@ -36,6 +36,14 @@ Arco Design 是 Web 组件库，没有官方 WPF 版本。可行路线只有 Web
 | 改成纯 Web 应用 + 本地服务 | 可实现但需要额外本地 HTTP/鉴权/托盘方案，发布与安全面更大 |
 | Electron/Tauri 重写 | 会重写 ADB、键盘钩子、托盘和配置，不符合“保留技术积累” |
 
+### Arco Pro 参考结论
+
+已查看 [arco-design-pro](https://github.com/arco-design/arco-design-pro) 的 Vite 版本布局（`Layout.Sider`、`Menu`、顶部 Navbar、暗色主题切换、页面内容区组织），并参考其组件使用方式。
+
+**采用**：侧边栏 + 顶部工具栏 + 内容区、Arco 主题变量、页面级组件拆分。
+
+**不采用**：React Router 后台路由、Redux 用户/权限 store、登录/权限/统计页面、Pro 的完整脚手架。RanKeyMap 是单窗口桌面工具，页面切换由 React 本地状态控制，不需要后台业务模块。
+
 ## 2. 版本锁定
 
 | 依赖 | 版本 | 说明 |
