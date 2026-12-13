@@ -215,7 +215,7 @@ export default function EditorPage({ state, setPage }: Props) {
           />
         )}
 
-      <div className="two-column">
+      <div className="two-column editor-columns">
         <section className="panel">
           <div className="panel-head">
             <div>
