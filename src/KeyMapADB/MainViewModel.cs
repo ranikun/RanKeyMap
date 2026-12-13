@@ -1754,6 +1754,31 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
     }
 
+    /// <summary>Disconnect used by the React bridge; USB confirmation is owned by the Arco modal.</summary>
+    public async Task DisconnectWithoutConfirmAsync(bool restartUsbAdb)
+    {
+        if (SelectedDevice is null)
+        {
+            return;
+        }
+
+        var device = SelectedDevice;
+        if (device.ConnectionKind == ConnectionKind.Wireless)
+        {
+            var result = await _adb.DisconnectAsync(device.Serial);
+            _log.Log(result.Success ? LogLevel.Info : LogLevel.Warning,
+                result.Success ? $"已断开无线设备：{device.Serial}" : $"断开失败：{result.Message}");
+            await RefreshDevicesAsync(silent: true);
+            ShowToast("已断开无线连接。", ToastKind.Info);
+            return;
+        }
+
+        if (restartUsbAdb)
+        {
+            await RestartAdbAsync();
+        }
+    }
+
     public async Task DisconnectAsync()
     {
         if (SelectedDevice is null)
@@ -1805,16 +1830,17 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     public void ClearLogs() => _log.Clear();
 
-    public void OpenLogFolder() => OpenFolder(LogDirectory);
+    public void OpenLogFolder() => OpenFolder(LogDirectory, "已打开日志目录。");
 
-    public void OpenConfigFolder() => OpenFolder(ConfigDirectory);
+    public void OpenConfigFolder() => OpenFolder(ConfigDirectory, "已打开配置目录。");
 
-    private void OpenFolder(string path)
+    private void OpenFolder(string path, string successMessage)
     {
         try
         {
             Directory.CreateDirectory(path);
             Process.Start(new ProcessStartInfo("explorer.exe", path) { UseShellExecute = true });
+            ShowToast(successMessage, ToastKind.Success);
         }
         catch (Exception ex)
         {

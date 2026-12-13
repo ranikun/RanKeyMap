@@ -22,6 +22,7 @@ import {
   IconWifi
 } from '@arco-design/web-react/icon';
 import { invoke } from '../api/bridge';
+import { run } from '../utils/run';
 import type { AppState, LanCandidateDto } from '../api/types';
 
 interface Props {
@@ -54,6 +55,8 @@ export default function DevicePage({ state, setPage }: Props) {
   const [tcpipBusy, setTcpipBusy] = useState(false);
   const [lanOpen, setLanOpen] = useState(false);
   const [lanBusy, setLanBusy] = useState(false);
+  const [disconnectOpen, setDisconnectOpen] = useState(false);
+  const [disconnectBusy, setDisconnectBusy] = useState(false);
 
   const selected = state.devices.find((device) => device.serial === state.selectedDeviceSerial) ?? null;
 
@@ -82,8 +85,32 @@ export default function DevicePage({ state, setPage }: Props) {
     }
   };
 
-  const connectWireless = async () => {
-    const port = Number(wireless.port);
+  const disconnectDevice = async (restartUsbAdb: boolean) => {
+    if (!selected) return;
+    setDisconnectBusy(true);
+    try {
+      const ok = await run<boolean>('device.disconnect', {
+        serial: selected.serial,
+        restartUsbAdb
+      });
+      if (ok) {
+        setDisconnectOpen(false);
+      }
+    } finally {
+      setDisconnectBusy(false);
+    }
+  };
+
+  const requestDisconnect = () => {
+    if (!selected) return;
+    if (selected.connectionKind === 'Wireless') {
+      void disconnectDevice(false);
+      return;
+    }
+    setDisconnectOpen(true);
+  };
+
+  const connectWireless = async () => {    const port = Number(wireless.port);
     const pairingPort = wireless.pairing ? Number(wireless.pairingPort) : null;
     if (!wireless.host.trim() || !Number.isInteger(port) || port <= 0) {
       return;
@@ -248,7 +275,7 @@ export default function DevicePage({ state, setPage }: Props) {
                   <Button icon={<IconRefresh />} onClick={() => invoke('device.reconnect', { serial: selected.serial })}>
                     重新连接
                   </Button>
-                  <Button status="danger" onClick={() => invoke('device.disconnect', { serial: selected.serial })}>
+                  <Button status="danger" onClick={requestDisconnect}>
                     断开
                   </Button>
                 </Space>
@@ -487,6 +514,28 @@ export default function DevicePage({ state, setPage }: Props) {
             ))}
           </div>
         )}
+      </Modal>
+
+      <Modal
+        title={selected?.connectionKind === 'Usb' ? 'USB 连接' : '断开设备连接'}
+        visible={disconnectOpen}
+        onOk={() => disconnectDevice(true)}
+        onCancel={() => {
+          if (!disconnectBusy) setDisconnectOpen(false);
+        }}
+        okText="重启 ADB"
+        cancelText="取消"
+        confirmLoading={disconnectBusy}
+        autoFocus={false}
+      >
+        <div style={{ lineHeight: 1.8 }}>
+          {selected?.connectionKind === 'Usb'
+            ? 'USB 设备无法由软件逻辑断开，请直接拔下数据线。'
+            : '当前设备连接由 ADB 管理，无法单独断开。'}
+        </div>
+        <div style={{ lineHeight: 1.8, marginTop: 8 }}>
+          是否改为重启 ADB 服务（会断开所有设备并重新枚举）？
+        </div>
       </Modal>
     </>
   );

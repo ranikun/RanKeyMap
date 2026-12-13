@@ -254,7 +254,8 @@ public sealed class WebUiBridge : IDisposable
             {
                 var serial = GetString(payload, "serial");
                 SelectIfPresent(serial);
-                await _vm.DisconnectAsync();
+                var restartUsbAdb = GetOptionalBool(payload, "restartUsbAdb");
+                await _vm.DisconnectWithoutConfirmAsync(restartUsbAdb);
                 return true;
             }
 
@@ -772,5 +773,13 @@ public sealed class WebUiBridge : IDisposable
         }
 
         throw new InvalidOperationException($"参数缺失或无效：{name}");
+    }
+
+    private static bool GetOptionalBool(JsonElement payload, string name)
+    {
+        return payload.ValueKind == JsonValueKind.Object &&
+               payload.TryGetProperty(name, out var value) &&
+               value.ValueKind is JsonValueKind.True or JsonValueKind.False &&
+               value.GetBoolean();
     }
 }

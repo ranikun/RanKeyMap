@@ -414,7 +414,9 @@ digits=[9]
 8. 托盘：已移除 WinForms `ContextMenuStrip`，改为 Arco token 风格的 WPF 原生托盘菜单（系统通知区不能承载 DOM，因此这是 shell 级适配）；实际右击托盘图标已验证，深色截图见 `docs/images/tray-menu.png`，浅色记录见 `docs/evidence/tray-menu-light.png`。实际点击“开始监听”“停止监听”均成功，且不再出现 `Close while Window is closing` 异常。根因是菜单按钮已调用 `Close()` 后，`Deactivated` 又触发一次关闭；现在用 `_closing` 守卫并捕获关闭期间的 `InvalidOperationException`。
 9. 跨页导航与 `mapping.ensureEditor`：直接点“坐标编辑”会生成新的空映射草稿，不再出现空表单。
 10. Toast：Arco `Message` 使用自定义内容，右侧始终显示关闭按钮；实际触发“ADB 已就绪”后点击关闭按钮，消息立即消失。
-11. 图标：窗口/任务栏/托盘使用 `app.ico`（由 600×600 源图生成多尺寸 ICO）；侧栏、启动层、托盘菜单品牌图使用精灵图标；WebView2 构建已包含 `brand-elf.png`。
+11. 图标：窗口/托盘使用 `app.ico`（600×600 宠物图多尺寸）；EXE 文件图标使用 `exe.ico`（精灵图居中透明方图）；侧栏、启动层、托盘菜单品牌图使用精灵图标。
+12. 断开确认：实体 USB/模拟器点击“断开”打开 Arco Modal，标题/说明/“重启 ADB”按钮均为 React/Arco；无线设备直接执行 `adb disconnect`。截图：[usb-disconnect.png](images/usb-disconnect.png)。
+13. 目录反馈：设置页点击“打开配置目录”后弹出“已打开配置目录。”Toast；日志目录同样处理。
 
 未回归：托盘关闭/重开、导入/导出文件选择、扫描局域网 Modal 的真实设备交互、高 DPI 多显示器、真实腾讯游戏。
 
