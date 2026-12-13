@@ -554,6 +554,9 @@ public sealed class WebUiBridge : IDisposable
             case "verboseLogging":
                 _vm.Settings.VerboseLogging = value.GetBoolean();
                 break;
+            case "killAdbOnExit":
+                _vm.Settings.KillAdbOnExit = value.GetBoolean();
+                break;
             case "minTriggerIntervalMs":
                 _vm.Settings.MinTriggerIntervalMs = Math.Clamp(value.GetInt32(), 0, 60_000);
                 break;
@@ -642,6 +645,7 @@ public sealed class WebUiBridge : IDisposable
                 minimizeToTray = _vm.Settings.MinimizeToTray,
                 startMinimized = _vm.Settings.StartMinimized,
                 verboseLogging = _vm.Settings.VerboseLogging,
+                killAdbOnExit = _vm.Settings.KillAdbOnExit,
                 minTriggerIntervalMs = _vm.Settings.MinTriggerIntervalMs
             },
             logs = _vm.Logs.TakeLast(300).Select(entry => new

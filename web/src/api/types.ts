@@ -58,6 +58,7 @@ export interface SettingsDto {
   minimizeToTray: boolean;
   startMinimized: boolean;
   verboseLogging: boolean;
+  killAdbOnExit: boolean;
   minTriggerIntervalMs: number;
 }
 
@@ -154,6 +155,7 @@ export type SettingsKey =
   | 'minimizeToTray'
   | 'startMinimized'
   | 'verboseLogging'
+  | 'killAdbOnExit'
   | 'minTriggerIntervalMs';
 
 export interface WirelessOptions {

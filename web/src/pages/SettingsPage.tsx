@@ -8,11 +8,13 @@ import {
   Radio,
   Space,
   Switch,
-  Tag
+  Tag,
+  Tooltip
 } from '@arco-design/web-react';
 import {
   IconCheckCircle,
   IconFolder,
+  IconInfoCircle,
   IconLock,
   IconRefresh,
   IconSave,
@@ -201,6 +203,20 @@ export default function SettingsPage({ state, themeMode, systemTheme, setThemeMo
                 <div className="form-row-desc">配合 --autostart 可开机后直接隐藏到托盘。</div>
               </div>
               <Switch checked={state.settings.startMinimized} onChange={(checked) => update('startMinimized', checked)} />
+            </div>
+            <div className="form-row">
+              <div className="form-row-copy">
+                <div className="form-row-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  退出时结束 ADB 服务
+                  <Tooltip content="控制退出 RanKeyMap 时是否执行 adb kill-server。关闭后 adb.exe 会继续留在后台，可能被其他 ADB 工具复用，也会继续占用 5037 端口。">
+                    <span style={{ display: 'inline-flex', cursor: 'help', color: 'var(--color-text-3)' }}>
+                      <IconInfoCircle style={{ fontSize: 13 }} />
+                    </span>
+                  </Tooltip>
+                </div>
+                <div className="form-row-desc">默认开启；关闭后退出程序会保留 adb server。</div>
+              </div>
+              <Switch checked={state.settings.killAdbOnExit} onChange={(checked) => update('killAdbOnExit', checked)} />
             </div>
             <Alert
               type="info"

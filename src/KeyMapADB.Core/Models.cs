@@ -176,6 +176,7 @@ public sealed class AppSettings : ObservableObject
     private bool _minimizeToTray = true;
     private bool _startMinimized;
     private bool _verboseLogging;
+    private bool _killAdbOnExit = true;
     private int _minTriggerIntervalMs = 80;
     private string? _lastDeviceSerial;
 
@@ -194,6 +195,7 @@ public sealed class AppSettings : ObservableObject
     public bool MinimizeToTray { get => _minimizeToTray; set => SetProperty(ref _minimizeToTray, value); }
     public bool StartMinimized { get => _startMinimized; set => SetProperty(ref _startMinimized, value); }
     public bool VerboseLogging { get => _verboseLogging; set => SetProperty(ref _verboseLogging, value); }
+    public bool KillAdbOnExit { get => _killAdbOnExit; set => SetProperty(ref _killAdbOnExit, value); }
     public int MinTriggerIntervalMs { get => _minTriggerIntervalMs; set => SetProperty(ref _minTriggerIntervalMs, value); }
     public string? LastDeviceSerial { get => _lastDeviceSerial; set => SetProperty(ref _lastDeviceSerial, value); }
 }

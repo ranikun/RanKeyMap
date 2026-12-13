@@ -57,7 +57,7 @@
 | 多套方案 | ✅ 已实现 | 新建、重命名、复制、删除、切换 |
 | 配置导入/导出 | ✅ 已实现 | JSON 方案合并导入（保留本机设置）与全量导出；核心逻辑有单元测试 |
 | 后台运行/托盘 | ✅ 实现；托盘菜单已验证 | 关闭窗口隐藏到托盘；隐藏状态下按键仍触发；实际右击托盘图标显示 Arco token 风格菜单 |
-| 退出清理 | ✅ 已实现 | 退出程序时停止监听并执行 `adb kill-server`，结束本程序使用的 adb server |
+| 退出清理 | ✅ 已实现 | 设置页可开关“退出时结束 ADB 服务”，默认开启；开启时退出执行 `adb kill-server` |
 | Arco 主题 | ✅ 自动 + 手动 | 默认跟随 Windows 应用主题并实时切换；设置可选“跟随系统 / 深色 / 浅色”，重启保留选择 |
 | 长时间/连续触发 | ✅ 用户验收 | 用户完成长时间运行与快速连续触发压力测试；仓库无时长、次数原始日志 |
 | 操作日志 | ✅ 已实现 | 界面日志 + 按天文件日志，含 ADB 命令与耗时 |
@@ -183,6 +183,7 @@ JSON 结构（节选）：
     "suppressMappedKeys": true,
     "ignoreInjectedKeys": false,
     "rawInputOnly": false,
+    "killAdbOnExit": true,
     "minimizeToTray": true,
     "startMinimized": false,
     "verboseLogging": false,
@@ -288,5 +289,6 @@ dist/                      发布产物（构建后生成）
 本项目代码使用 MIT License。发布包中的 Android Platform-Tools 来自 Google，遵循其自带 `NOTICE.txt` 与 Android SDK 许可；详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 本项目仅用于你拥有或获授权调试的设备。请遵守目标设备、应用与所在地区的法律法规。
+
 
 
