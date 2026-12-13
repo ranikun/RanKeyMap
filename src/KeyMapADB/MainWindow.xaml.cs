@@ -284,13 +284,10 @@ public partial class MainWindow : Window
 
         if (!_exiting)
         {
-            _exiting = true;
-            _trayMenu?.Close();
-            _trayMenu = null;
-            _bridge?.Dispose();
-            _bridge = null;
-            _tray?.Dispose();
-            _tray = null;
+            // Route every real exit through the async cleanup path so the
+            // ADB server and other owned resources are released first.
+            e.Cancel = true;
+            _ = ExitApplicationAsync();
         }
     }
 

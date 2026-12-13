@@ -418,6 +418,7 @@ digits=[9]
 12. 断开确认：实体 USB/模拟器点击“断开”打开 Arco Modal，标题/说明/“重启 ADB”按钮均为 React/Arco；无线设备直接执行 `adb disconnect`。截图：[usb-disconnect.png](images/usb-disconnect.png)。
 13. 目录反馈：设置页点击“打开配置目录”后弹出“已打开配置目录。”Toast；日志目录同样处理。
 14. 截图复用回归：启动时清除旧的 `%APPDATA%\ADBKeyMap\shots\screenshot-*.png`；每次成功截图使用 `screenshot-{version}-{ticks}.png` 唯一文件名，并强制覆盖写入；重启后截图文件名与内容均变化，不再使用上次会话的旧图。
+15. 退出清理：从托盘菜单点击“退出 RanKeyMap”后，等待应用退出；进程列表中 `ADBKeyMap.exe` 与 `adb.exe` 均为 0。实现为退出时先 `adb kill-server`，再按配置的 adb 路径兜底结束残留 server 进程。
 
 未回归：托盘关闭/重开、导入/导出文件选择、扫描局域网 Modal 的真实设备交互、高 DPI 多显示器、真实腾讯游戏。
 

@@ -573,6 +573,59 @@ public sealed class AdbService
         return start.Success ? start : kill;
     }
 
+    /// <summary>
+    /// Stops the ADB server used by this app. The server is a shared background
+    /// process, so it is stopped only on application shutdown.
+    /// </summary>
+    public async Task StopServerAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsConfigured)
+        {
+            return;
+        }
+
+        try
+        {
+            await RunAsync(new[] { "kill-server" }, TimeSpan.FromSeconds(5), cancellationToken,
+                "adb kill-server").ConfigureAwait(false);
+        }
+        catch
+        {
+            // Fall through to the process-level fallback.
+        }
+
+        // adb kill-server can return before the detached server has fully exited.
+        await Task.Delay(150, cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            foreach (var process in Process.GetProcessesByName("adb"))
+            {
+                try
+                {
+                    var executable = process.MainModule?.FileName;
+                    if (string.Equals(executable, _adbPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        process.Kill();
+                        process.WaitForExit(2000);
+                    }
+                }
+                catch
+                {
+                    // Process may already have exited or be inaccessible.
+                }
+                finally
+                {
+                    process.Dispose();
+                }
+            }
+        }
+        catch
+        {
+            // Shutdown must never fail because an adb process was inaccessible.
+        }
+    }
+
     public async Task<string?> GetWlanIpAsync(string serial, CancellationToken cancellationToken = default)
     {
         var result = await RunAsync(

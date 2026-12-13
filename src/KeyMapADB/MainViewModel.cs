@@ -2158,6 +2158,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _toastTimer.Stop();
         SaveNow();
         await _runner.DisposeAsync();
+        await _adb.StopServerAsync();
         _hook.Dispose();
         _rawKeyboard.Dispose();
         _log.Dispose();
