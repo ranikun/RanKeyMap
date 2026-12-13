@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Interop;
 using KeyMapADB.Core;
 using KeyMapADB.Services;
+using KeyMapADB.Tray;
 using KeyMapADB.Web;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -15,7 +16,9 @@ namespace KeyMapADB;
 public partial class MainWindow : Window
 {
     private TrayService? _tray;
+    private TrayMenuWindow? _trayMenu;
     private WebUiBridge? _bridge;
+    private bool _darkTheme = true;
     private bool _exiting;
     private bool _hiddenBalloonShown;
     private bool _initialized;
@@ -138,6 +141,7 @@ public partial class MainWindow : Window
 
     private void ApplyWindowTheme(bool dark)
     {
+        _darkTheme = dark;
         try
         {
             var handle = new WindowInteropHelper(this).Handle;
@@ -178,10 +182,7 @@ public partial class MainWindow : Window
         {
             _tray = new TrayService(
                 () => Dispatcher.BeginInvoke(new Action(ShowFromTray)),
-                () => Dispatcher.BeginInvoke(new Action(() => _ = ViewModel.StartListeningAsync())),
-                () => Dispatcher.BeginInvoke(new Action(ViewModel.PauseListening)),
-                () => Dispatcher.BeginInvoke(new Action(() => _ = ViewModel.StopListeningAsync())),
-                () => Dispatcher.BeginInvoke(new Action(() => _ = ExitApplicationAsync())));
+                () => Dispatcher.BeginInvoke(new Action(ShowTrayMenu)));
             UpdateTrayState();
         }
         catch (Exception ex)
@@ -226,6 +227,11 @@ public partial class MainWindow : Window
 
     private void ShowFromTray()
     {
+        if (_trayMenu is { IsVisible: true })
+        {
+            _trayMenu.Close();
+        }
+
         if (!IsVisible)
         {
             Show();
@@ -237,6 +243,33 @@ public partial class MainWindow : Window
         Topmost = false;
         Focus();
         WebView.Focus();
+    }
+
+    private void ShowTrayMenu()
+    {
+        if (_trayMenu is { IsVisible: true })
+        {
+            _trayMenu.Close();
+            return;
+        }
+
+        var menu = new TrayMenuWindow(
+            ViewModel.RunState,
+            _darkTheme,
+            ShowFromTray,
+            () => _ = ViewModel.StartListeningAsync(),
+            ViewModel.PauseListening,
+            () => _ = ViewModel.StopListeningAsync(),
+            () => _ = ExitApplicationAsync());
+        menu.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_trayMenu, menu))
+            {
+                _trayMenu = null;
+            }
+        };
+        _trayMenu = menu;
+        menu.ShowAtCursor();
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
@@ -252,6 +285,8 @@ public partial class MainWindow : Window
         if (!_exiting)
         {
             _exiting = true;
+            _trayMenu?.Close();
+            _trayMenu = null;
             _bridge?.Dispose();
             _bridge = null;
             _tray?.Dispose();
@@ -267,6 +302,8 @@ public partial class MainWindow : Window
         }
 
         _exiting = true;
+        _trayMenu?.Close();
+        _trayMenu = null;
         _bridge?.Dispose();
         _bridge = null;
         _tray?.Dispose();

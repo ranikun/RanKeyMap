@@ -35,7 +35,8 @@ Core 库不依赖 WPF，负责模型、ADB 解析/调用、配置、键盘钩子
 
 | 线程/机制 | 职责 | 关键约束 |
 |---|---|---|
-| WPF UI 线程 | 页面、命令、对话框 | 不做 ADB 同步等待 |
+| WPF/WebView2 宿主线程 | 原生窗口、托盘、WebView2 容器、命令桥、原生文件对话框 | 不做 ADB 同步等待 |
+| React renderer | Arco 页面、表单、主题、截图显示 | 通过 JSON 桥调用 .NET，不直接访问 ADB/钩子 |
 | KeyboardHook 专用 STA 线程 | `SetWindowsHookEx(WH_KEYBOARD_LL)` + 消息循环 | 回调只读取结构、判断、入队；不访问 UI |
 | Raw Input 专用 STA 线程 | `RIDEV_INPUTSINK` 消息窗口 + `WM_INPUT` | 后台接收键盘；不能拦截，只作为兜底 |
 | ThreadPool（钩子事件分发） | 把 KeyDown 事件交给 UI Dispatcher | 防止 UI 慢导致输入管线卡顿 |
