@@ -59,6 +59,7 @@ export interface SettingsDto {
   startMinimized: boolean;
   verboseLogging: boolean;
   killAdbOnExit: boolean;
+  useNativeHotkeyToast: boolean;
   hotkeyToggle: string;
   hotkeyStop: string;
   minTriggerIntervalMs: number;
@@ -158,6 +159,7 @@ export type SettingsKey =
   | 'startMinimized'
   | 'verboseLogging'
   | 'killAdbOnExit'
+  | 'useNativeHotkeyToast'
   | 'hotkeyToggle'
   | 'hotkeyStop'
   | 'minTriggerIntervalMs';

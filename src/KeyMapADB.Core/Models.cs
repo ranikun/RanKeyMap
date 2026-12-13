@@ -177,6 +177,7 @@ public sealed class AppSettings : ObservableObject
     private bool _startMinimized;
     private bool _verboseLogging;
     private bool _killAdbOnExit = true;
+    private bool _useNativeHotkeyToast = true;
     private int _minTriggerIntervalMs = 80;
     private string? _lastDeviceSerial;
     private string _hotkeyToggle = string.Empty;
@@ -198,6 +199,10 @@ public sealed class AppSettings : ObservableObject
     public bool StartMinimized { get => _startMinimized; set => SetProperty(ref _startMinimized, value); }
     public bool VerboseLogging { get => _verboseLogging; set => SetProperty(ref _verboseLogging, value); }
     public bool KillAdbOnExit { get => _killAdbOnExit; set => SetProperty(ref _killAdbOnExit, value); }
+
+    /// <summary>Show global-hotkey feedback through Windows notifications instead of the in-app toast.</summary>
+    public bool UseNativeHotkeyToast { get => _useNativeHotkeyToast; set => SetProperty(ref _useNativeHotkeyToast, value); }
+
     public int MinTriggerIntervalMs { get => _minTriggerIntervalMs; set => SetProperty(ref _minTriggerIntervalMs, value); }
     public string? LastDeviceSerial { get => _lastDeviceSerial; set => SetProperty(ref _lastDeviceSerial, value); }
     public string HotkeyToggle { get => _hotkeyToggle; set => SetProperty(ref _hotkeyToggle, value); }

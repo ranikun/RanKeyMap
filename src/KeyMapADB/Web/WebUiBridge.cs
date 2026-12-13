@@ -563,6 +563,9 @@ public sealed class WebUiBridge : IDisposable
             case "killAdbOnExit":
                 _vm.Settings.KillAdbOnExit = value.GetBoolean();
                 break;
+            case "useNativeHotkeyToast":
+                _vm.Settings.UseNativeHotkeyToast = value.GetBoolean();
+                break;
             case "hotkeyToggle":
                 _vm.Settings.HotkeyToggle = value.GetString() ?? string.Empty;
                 HotkeysChanged?.Invoke();
@@ -666,6 +669,7 @@ public sealed class WebUiBridge : IDisposable
                 startMinimized = _vm.Settings.StartMinimized,
                 verboseLogging = _vm.Settings.VerboseLogging,
                 killAdbOnExit = _vm.Settings.KillAdbOnExit,
+                useNativeHotkeyToast = _vm.Settings.UseNativeHotkeyToast,
                 hotkeyToggle = _vm.Settings.HotkeyToggle,
                 hotkeyStop = _vm.Settings.HotkeyStop,
                 minTriggerIntervalMs = _vm.Settings.MinTriggerIntervalMs

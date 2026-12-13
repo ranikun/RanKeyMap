@@ -225,6 +225,20 @@ public partial class MainWindow : Window
 
     private async Task RunWithGlobalToastAsync(Func<Task> action)
     {
+        if (!ViewModel.Settings.UseNativeHotkeyToast)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception ex)
+            {
+                ViewModel.ShowToast("快捷键执行失败：" + ex.Message, ToastKind.Error);
+            }
+
+            return;
+        }
+
         var previousSuppression = ViewModel.SuppressInAppToast;
         ViewModel.SuppressInAppToast = true;
         try

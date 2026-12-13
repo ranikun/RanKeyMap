@@ -436,6 +436,18 @@ export default function SettingsPage({ state, themeMode, systemTheme, setThemeMo
                 onChange={(value) => update('hotkeyStop', value)}
               />
             </div>
+            <div className="form-row">
+              <div className="form-row-copy">
+                <div className="form-row-title">使用 Windows 原生通知</div>
+                <div className="form-row-desc">
+                  快捷键触发时通过 Windows 通知中心提示；关闭后只在程序窗口内显示 Toast。
+                </div>
+              </div>
+              <Switch
+                checked={state.settings.useNativeHotkeyToast}
+                onChange={(checked) => update('useNativeHotkeyToast', checked)}
+              />
+            </div>
             <div className="form-hint">
               支持单键（F8）或普通键组合（A+B），也可叠加 Ctrl/Alt/Shift；Win 键及包含 Win 的组合不可用。录制期间会临时停用全局快捷键。
             </div>

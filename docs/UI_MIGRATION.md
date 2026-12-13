@@ -134,7 +134,7 @@ WPF 主动推送完整状态快照：
 - 每次启动清理旧截图文件；每次成功截图使用唯一文件名并强制写入，避免跨重启复用旧图或 WebView2 缓存。
 - 退出应用时停止 runner；设置页“退出时结束 ADB 服务”开启时执行 `adb kill-server`，关闭时保留 adb server；窗口关闭与托盘退出一致。
 - 全局快捷键由低层键盘钩子按“按键集合”匹配，支持单键、普通键组合（A+B）及 Ctrl/Alt/Shift 组合；顺序无关，支持窗口隐藏时触发，不支持 Win。录制期间通过 `hotkeys.suspend/resume` 暂停匹配。
-- 快捷键状态反馈使用 Windows 原生 Toast 通知（Microsoft.Toolkit.Uwp.Notifications），由系统通知中心显示，不抢焦点。
+- 快捷键状态反馈使用 Windows 原生 Toast 通知（Microsoft.Toolkit.Uwp.Notifications），由系统通知中心显示，不抢焦点；设置页可关闭原生通知，回退到窗口内 Arco Toast。
 - React 只做显示缩放：点击位置按 `clientX / imgRect.width * naturalWidth` 换算，结果与 WPF 版本一致。
 - 显示用 `max-width/max-height` 自适应，不修改图片像素。
 - 横竖屏：启动监听仍由 .NET `mCurrentDisplayRect` 检查；截图与当前方向不一致时 .NET 拒绝启动，React 显示警告。
