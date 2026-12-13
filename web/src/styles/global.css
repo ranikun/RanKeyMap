@@ -634,7 +634,7 @@ body {
 }
 
 .arco-message.app-toast {
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .fade-in {
