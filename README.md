@@ -5,7 +5,7 @@
 > GitHub：<https://github.com/ranikun/RanKeyMap>  
 > 发布包：在仓库的 Releases 页面下载 `ADBKeyMap-win-x64.zip`。
 
-**它不是投屏、远程桌面或屏幕镜像工具。** 屏幕截图只在编辑坐标时抓取一次，运行期间不传输画面；也不需要 Root、不需要在手机上安装 APK、不依赖 scrcpy。
+**本项目不是投屏、远程桌面或屏幕镜像工具。** 屏幕截图只在编辑坐标时抓取一次，运行期间不作传输画面，相对低开销；不需要 Root、不需要在手机上安装 APK、不依赖 scrcpy。
 
 ![设备管理](docs/images/app-device.png)
 
@@ -35,7 +35,7 @@
 - 前后端通过 `WebUiBridge` 的 JSON 命令/状态快照通信；坐标编辑使用设备原始像素。
 - 版本锁定：React 18.3.1、`@arco-design/web-react` 2.66.19、Vite 6.0.7、WebView2 1.0.4370.26。
 - 原生通知：`Microsoft.Toolkit.Uwp.Notifications` 7.1.3。
-- 通知由 Windows 通知中心承载，不抢焦点、不阻塞鼠标。
+- 通知可选应用内Toast或由 Windows 通知中心直接通知，不会抢焦点阻塞鼠标。
 
 详细设计、协议和组件规范：
 
