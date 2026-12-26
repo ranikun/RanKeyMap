@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Button, Space, Tag } from '@arco-design/web-react';
+import { Button, Space, Tag, Tooltip } from '@arco-design/web-react';
 import {
   IconDelete,
   IconFolder,
@@ -111,7 +111,13 @@ export default function RunPage({ state, setPage }: Props) {
             <div className="form-row-copy">
               <div className="form-row-title">权限模式</div>
             </div>
-            <Tag color={state.isElevated ? 'green' : 'orange'}>{state.elevationText}</Tag>
+            {state.isElevated ? (
+              <Tag color="green">{state.elevationText}</Tag>
+            ) : (
+              <Tooltip content="部分游戏作为焦点运行时，会拦截键盘输入，请手动以管理员权限重启或到设置点击以管理员身份重启">
+                <Tag color="orange" style={{ cursor: 'help' }}>{state.elevationText}</Tag>
+              </Tooltip>
+            )}
           </div>
           <div style={{ marginTop: 16 }}>
             <Space>
