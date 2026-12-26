@@ -7,8 +7,7 @@ import {
   Input,
   Space,
   Switch,
-  Tag,
-  Tooltip
+  Tag
 } from '@arco-design/web-react';
 import {
   IconArrowLeft,
@@ -162,7 +161,7 @@ export default function EditorPage({ state, setPage }: Props) {
           <Button
             type="text"
             icon={<IconArrowLeft />}
-            style={{ paddingLeft: 0, marginBottom: 6 }}
+            style={{ paddingLeft: 0, marginBottom: 8 }}
             onClick={() => {
               run('mapping.cancel');
               setPage('mappings');
@@ -170,10 +169,7 @@ export default function EditorPage({ state, setPage }: Props) {
           >
             返回映射
           </Button>
-          <h2 style={{ margin: 0, fontSize: 21, fontWeight: 680 }}>{state.editor.headerText}</h2>
-          <div className="muted" style={{ marginTop: 5, fontSize: 12 }}>
-            在截图上点击选择目标坐标，然后捕获键盘按键。
-          </div>
+          <h2 className="section-title">{state.editor.headerText}</h2>
         </div>
         <Space>
           <Button
@@ -218,12 +214,7 @@ export default function EditorPage({ state, setPage }: Props) {
       <div className="two-column editor-columns">
         <section className="panel">
           <div className="panel-head">
-            <div>
-              <div className="panel-title">设备截图</div>
-              <div className="panel-hint">
-                {state.screenshot.available ? `${state.screenshot.info} · 点击画面取点` : '尚未截取屏幕'}
-              </div>
-            </div>
+            <div className="panel-title">设备截图</div>
             <Button
               type="primary"
               icon={<IconCamera />}
@@ -257,25 +248,16 @@ export default function EditorPage({ state, setPage }: Props) {
             <div className="empty-block" style={{ minHeight: 300 }}>
               <IconCamera />
               <div style={{ fontWeight: 600, color: 'var(--color-text-2)' }}>截取一张设备屏幕</div>
-              <div style={{ fontSize: 11.5, lineHeight: 1.7 }}>
-                截图只用于坐标编辑，运行期间不会持续传输画面。
-              </div>
               <Button type="primary" icon={<IconCamera />} loading={busy} onClick={captureScreenshot}>
                 截取当前设备
               </Button>
             </div>
           )}
-          <div className="muted" style={{ marginTop: 10, fontSize: 10.5, lineHeight: 1.6 }}>
-            坐标保存为截图原始像素；点击位置会按显示尺寸自动换算。
-          </div>
         </section>
 
         <section className="panel">
           <div className="panel-head">
-            <div>
-              <div className="panel-title">映射参数</div>
-              <div className="panel-hint">单键触发；坐标和按键必须同时有效。</div>
-            </div>
+            <div className="panel-title">映射参数</div>
             <Tag color={form.enabled ? 'green' : 'gray'}>{form.enabled ? '启用' : '禁用'}</Tag>
           </div>
 
@@ -337,7 +319,6 @@ export default function EditorPage({ state, setPage }: Props) {
             <div className="form-row">
               <div className="form-row-copy">
                 <div className="form-row-title">启用此映射</div>
-                <div className="form-row-desc">禁用后保留配置，但不会触发。</div>
               </div>
               <Switch
                 checked={form.enabled}
@@ -360,9 +341,6 @@ export default function EditorPage({ state, setPage }: Props) {
               取消
             </Button>
           </Space>
-          <div className="muted" style={{ marginTop: 10, fontSize: 10.5, lineHeight: 1.6 }}>
-            点击“捕获按键”后按下键盘上的目标键；Esc 取消。修饰键不能作为触发键。
-          </div>
         </section>
       </div>
     </div>

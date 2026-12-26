@@ -13,6 +13,8 @@ import {
 } from '@arco-design/web-react';
 import type { TableColumnProps } from '@arco-design/web-react';
 import {
+  IconCamera,
+  IconCommand,
   IconDelete,
   IconDownload,
   IconEdit,
@@ -91,7 +93,7 @@ export default function MappingsPage({ state, setPage }: Props) {
       render: (value: string, record) => (
         <div>
           <div style={{ fontWeight: 550 }}>{value}</div>
-          <div className="muted" style={{ marginTop: 2, fontSize: 10.5 }}>{record.id.slice(0, 8)}</div>
+          <div className="meta-text" style={{ marginTop: 8 }}>{record.id.slice(0, 8)}</div>
         </div>
       )
     },
@@ -115,7 +117,7 @@ export default function MappingsPage({ state, setPage }: Props) {
       width: 110,
       align: 'right',
       render: (_, record) => (
-        <Space size={2}>
+        <Space size={8}>
           <Button
             type="text"
             size="small"
@@ -161,7 +163,7 @@ export default function MappingsPage({ state, setPage }: Props) {
 
         <section className="panel">
           <div className="panel-head">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
               <Select
                 value={state.activeProfileId ?? undefined}
                 options={profileOptions}
@@ -171,7 +173,7 @@ export default function MappingsPage({ state, setPage }: Props) {
               />
               <Tag color="gray">{active?.summary ?? '暂无映射'}</Tag>
             </div>
-            <Space size={7}>
+            <Space size={8}>
               <Button
                 type="primary"
                 icon={<IconPlus />}
@@ -230,9 +232,6 @@ export default function MappingsPage({ state, setPage }: Props) {
             <div className="empty-block">
               <IconEdit />
               <div style={{ color: 'var(--color-text-2)', fontWeight: 600 }}>还没有映射</div>
-              <div style={{ fontSize: 11.5, lineHeight: 1.7 }}>
-                先截图取点，再捕获键盘按键，创建第一条映射。
-              </div>
               <Button
                 type="primary"
                 icon={<IconPlus />}
@@ -248,24 +247,35 @@ export default function MappingsPage({ state, setPage }: Props) {
         </section>
 
         <div className="three-column">
-          <div className="panel">
-            <div className="panel-title">截图取点</div>
-            <div className="panel-hint">坐标来自 Android 当前方向截图，使用原始像素，不受窗口缩放影响。</div>
-            <Button type="text" size="small" icon={<IconEdit />} style={{ paddingLeft: 0 }} onClick={() => setPage('editor')}>
-              打开坐标编辑
-            </Button>
+          <div className="panel action-card">
+            <div className="action-card-title"><IconCamera />截图取点</div>
+            <div className="action-card-actions">
+              <Button size="small" icon={<IconEdit />} onClick={() => setPage('editor')}>
+                打开坐标编辑
+              </Button>
+            </div>
           </div>
-          <div className="panel">
-            <div className="panel-title">按键捕获</div>
-            <div className="panel-hint">支持 WH_KEYBOARD_LL 与 Raw Input；长按只触发一次，松开后可再次触发。</div>
+          <div className="panel action-card">
+            <div className="action-card-title"><IconCommand />按键捕获</div>
+            <div className="action-card-actions">
+              <Button
+                size="small"
+                icon={<IconPlus />}
+                onClick={async () => {
+                  await run('mapping.beginAdd');
+                  setPage('editor');
+                }}
+              >
+                新建映射
+              </Button>
+            </div>
           </div>
-          <div className="panel">
-            <div className="panel-title">配置迁移</div>
-            <div className="panel-hint">导入会合并方案并保留本机设置；导出的 JSON 可用于备份。</div>
-            <Space size={6} style={{ marginTop: 8 }}>
+          <div className="panel action-card">
+            <div className="action-card-title"><IconUpload />配置迁移</div>
+            <div className="action-card-actions">
               <Button size="small" icon={<IconUpload />} onClick={() => run('profiles.import')}>导入</Button>
               <Button size="small" icon={<IconDownload />} onClick={() => run('profiles.export')}>导出</Button>
-            </Space>
+            </div>
           </div>
         </div>
       </div>

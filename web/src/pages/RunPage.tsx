@@ -45,9 +45,8 @@ export default function RunPage({ state, setPage }: Props) {
     <div className="page-inner">
       <section className="run-hero">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <Tag color={stateColor[state.runState] ?? 'gray'}>{state.runStateTitle}</Tag>
-            <span className="muted" style={{ fontSize: 11 }}>{state.runStateDescription}</span>
           </div>
           <h2>{state.runState === 'Running' ? '键盘映射正在运行' : state.runState === 'Paused' ? '监听已暂停' : '准备开始'}</h2>
           <p>
@@ -94,33 +93,27 @@ export default function RunPage({ state, setPage }: Props) {
       <div className="two-column">
         <section className="panel">
           <div className="panel-head">
-            <div>
-              <div className="panel-title">运行说明</div>
-              <div className="panel-hint">监听在后台持续运行，关闭窗口可隐藏到托盘。</div>
-            </div>
+            <div className="panel-title">运行状态</div>
           </div>
           <div className="form-row">
             <div className="form-row-copy">
               <div className="form-row-title">键盘输入</div>
-              <div className="form-row-desc">低层钩子 + Raw Input 双后端；游戏兼容模式可单独启用。</div>
             </div>
             <Tag color="gray">双后端</Tag>
           </div>
           <div className="form-row">
             <div className="form-row-copy">
               <div className="form-row-title">坐标边界</div>
-              <div className="form-row-desc">按当前屏幕方向检查，旋转后会自动暂停。</div>
             </div>
             <Tag color="gray">自动保护</Tag>
           </div>
           <div className="form-row">
             <div className="form-row-copy">
               <div className="form-row-title">权限模式</div>
-              <div className="form-row-desc">游戏以管理员运行时，可使用管理员模式重启。</div>
             </div>
             <Tag color={state.isElevated ? 'green' : 'orange'}>{state.elevationText}</Tag>
           </div>
-          <div style={{ marginTop: 14 }}>
+          <div style={{ marginTop: 16 }}>
             <Space>
               <Button size="small" onClick={() => setPage('settings')}>打开设置</Button>
               <Button size="small" onClick={() => setPage('mappings')}>映射管理</Button>
@@ -130,18 +123,16 @@ export default function RunPage({ state, setPage }: Props) {
 
         <section className="panel" style={{ minWidth: 0 }}>
           <div className="panel-head">
-            <div>
-              <div className="panel-title">实时日志</div>
-              <div className="panel-hint">{state.logs.length} 条 · 最近记录在底部</div>
-            </div>
-            <Space size={4}>
+            <div className="panel-title">实时日志</div>
+            <Space size={8}>
+              <Tag color="gray">{state.logs.length}</Tag>
               <Button size="small" icon={<IconFolder />} onClick={() => run('logs.open')} />
               <Button size="small" status="danger" icon={<IconDelete />} onClick={() => run('logs.clear')} />
             </Space>
           </div>
           <div className="log-list" ref={logRef}>
             {state.logs.length === 0 ? (
-              <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-text-3)', fontSize: 12 }}>
+              <div className="empty-hint" style={{ padding: 24, textAlign: 'center' }}>
                 暂无日志
               </div>
             ) : (

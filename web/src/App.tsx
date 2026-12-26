@@ -24,12 +24,12 @@ const { Sider, Header, Content } = Layout;
 
 type PageKey = 'device' | 'mappings' | 'editor' | 'run' | 'settings';
 
-const pageMeta: Record<PageKey, { title: string; subtitle: string }> = {
-  device: { title: '设备管理', subtitle: '连接、发现与管理 Android 调试设备' },
-  mappings: { title: '映射管理', subtitle: '组织方案，把键盘按键绑定到屏幕坐标' },
-  editor: { title: '坐标编辑', subtitle: '截图取点、捕获按键并校准触发参数' },
-  run: { title: '运行与日志', subtitle: '监听状态、触发统计与实时诊断' },
-  settings: { title: '设置', subtitle: 'ADB、输入后端、权限与桌面行为' }
+const pageMeta: Record<PageKey, string> = {
+  device: '设备管理',
+  mappings: '映射管理',
+  editor: '坐标编辑',
+  run: '运行与日志',
+  settings: '设置'
 };
 
 const navItems = [
@@ -127,7 +127,7 @@ export default function App() {
     }
     setPage(next as PageKey);
   };
-  const meta = pageMeta[page];
+  const title = pageMeta[page];
   const selectedDevice = state?.devices.find((device) => device.serial === state.selectedDeviceSerial);
 
   const content = useMemo(() => {
@@ -146,7 +146,6 @@ export default function App() {
           <SettingsPage
             state={state}
             themeMode={themeMode}
-            systemTheme={systemTheme}
             setThemeMode={setThemeMode}
           />
         );
@@ -164,7 +163,7 @@ export default function App() {
           <div className="boot-desc">{error}</div>
           <Button
             type="primary"
-            style={{ marginTop: 18 }}
+            style={{ marginTop: 16 }}
             onClick={() => {
               setError('');
               invoke<AppState>('app.getState').then(setState).catch((reason) => setError(String(reason)));
@@ -191,13 +190,10 @@ export default function App() {
 
   return (
     <Layout className="app-frame">
-      <Sider width={216} className="app-sider" theme={theme}>
+      <Sider width={248} className="app-sider" theme={theme}>
         <div className="sider-brand">
           <img className="brand-mark" src={brandIcon} alt="RanKeyMap" />
-          <div className="brand-copy">
-            <div className="brand-name">RanKeyMap</div>
-            <div className="brand-sub">ADB KEY MAPPING</div>
-          </div>
+          <div className="brand-name">RanKeyMap</div>
         </div>
         <Menu
           className="nav-menu"
@@ -226,18 +222,13 @@ export default function App() {
         </div>
       </Sider>
 
-      <Layout style={{ background: 'transparent' }}>
+      <Layout className="app-main" style={{ background: 'transparent' }}>
         <Header className="app-header">
-          <div>
-            <h1 className="page-title">{meta.title}</h1>
-            <div className="page-subtitle">{meta.subtitle}</div>
-          </div>
+          <h1 className="page-title">{title}</h1>
           <div className="header-actions">
-            <Tooltip content={state.runStateDescription}>
-              <Tag color={state.runState === 'Running' ? 'green' : state.runState === 'Paused' ? 'orange' : 'gray'}>
-                {state.runStateTitle}
-              </Tag>
-            </Tooltip>
+            <Tag color={state.runState === 'Running' ? 'green' : state.runState === 'Paused' ? 'orange' : 'gray'}>
+              {state.runStateTitle}
+            </Tag>
             {selectedDevice && (
               <Tag color="gray">{selectedDevice.displayName}</Tag>
             )}
@@ -311,5 +302,3 @@ function showToast(kind: ToastKind, message: string) {
 
   dismiss = () => handle();
 }
-
-

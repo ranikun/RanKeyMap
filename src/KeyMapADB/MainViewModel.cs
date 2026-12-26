@@ -143,7 +143,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public string ConfigPath => _configService.ConfigPath;
     public string ConfigDirectory { get; }
     public string LogDirectory { get; }
-    public string VersionText => "2.1.2";
+    public string VersionText => "2.1.3";
     public string BuildText => ".NET 8 · WebView2 · Arco Design";
 
     public event EventHandler<string>? NavigationRequested;
